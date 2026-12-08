@@ -12,7 +12,12 @@
 const { configure } = require('quasar/wrappers');
 const path = require('path');
 
-module.exports = configure(function (/* ctx */) {
+const { loadEnv } = require('vite');
+
+module.exports = configure(function (ctx) {
+  // Lee .env, .env.local y .env.[development|production]
+  const env = loadEnv(ctx.dev ? 'development' : 'production', __dirname, 'API_');
+
   return {
     eslint: {
       // fix: true,
@@ -70,7 +75,9 @@ module.exports = configure(function (/* ctx */) {
 
       // publicPath: '/',
       // analyze: true,
-      // env: {},
+      env: {
+        API_URL: env.API_URL || '',
+      },
       // rawDefine: {}
       // ignorePublicFolder: true,
       // minify: false,
