@@ -1,5 +1,8 @@
 import { boot } from 'quasar/wrappers';
 import axios, { AxiosInstance } from 'axios';
+import { Notify } from 'quasar';
+import { API_URL } from 'src/utils/api';
+import { clearSession } from 'src/utils/session';
 
 declare module '@vue/runtime-core' {
   interface ComponentCustomProperties {
@@ -16,7 +19,36 @@ declare module '@vue/runtime-core' {
 // for each client)
 const api = axios.create({ baseURL: 'https://api.example.com' });
 
-export default boot(({ app }) => {
+export default boot(({ app, router }) => {
+  // El token se manda solo a nuestra API, nunca a servicios externos
+  axios.interceptors.request.use((config) => {
+    const token = localStorage.getItem('token');
+    if (token && config.url?.startsWith(API_URL)) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  });
+
+  axios.interceptors.response.use(undefined, (error) => {
+    if (axios.isCancel(error)) return Promise.reject(error);
+
+    const { config, response } = error;
+    const esLogin = config?.url?.endsWith('/auth/login');
+
+    if (response?.status === 401 && !esLogin) {
+      clearSession();
+      Notify.create({ type: 'warning', message: 'Tu sesión expiró, volvé a ingresar' });
+      void router.push('/');
+    } else if (config?.method === 'get') {
+      // Los errores al guardar los avisa cada pantalla
+      Notify.create({
+        type: 'negative',
+        message: 'No se pudieron cargar los datos. Revisá la conexión con el servidor.',
+      });
+    }
+    return Promise.reject(error);
+  });
+
   // for use inside Vue files (Options API) through this.$axios and this.$api
 
   app.config.globalProperties.$axios = axios;

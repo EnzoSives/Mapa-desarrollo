@@ -7,6 +7,7 @@ import {
 } from 'vue-router';
 
 import routes from './routes';
+import { isSessionValid } from 'src/utils/session';
 
 export default route(function (/* { store, ssrContext } */) {
   const createHistory = process.env.SERVER
@@ -21,7 +22,7 @@ export default route(function (/* { store, ssrContext } */) {
 
   // ✅ Protección de rutas
   Router.beforeEach((to, from, next) => {
-  const token = localStorage.getItem('token');
+  const token = isSessionValid();
 
   if (to.meta.requiresAuth && !token) {
     next('/'); // Cambiado de '/login' a '/'

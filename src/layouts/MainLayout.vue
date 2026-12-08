@@ -1,33 +1,65 @@
 <template>
   <q-layout view="lHh Lpr lFf" class="no-scroll">
-    <q-header elevated>
-      <q-toolbar>
+    <q-header
+      bordered
+      class="app-header"
+      :class="$q.dark.isActive ? 'bg-dark text-white' : 'bg-white text-grey-9'"
+    >
+      <q-toolbar class="q-px-md" style="min-height: 56px">
         <q-btn
           flat
           dense
           round
           icon="menu"
-          aria-label="Menu"
+          aria-label="Menú"
           @click="toggleLeftDrawer"
         />
 
-        <q-toolbar-title>Mapa Madariaga</q-toolbar-title>
+        <q-toolbar-title class="row items-center no-wrap">
+          <q-icon name="map" color="primary" size="24px" class="q-mr-sm" />
+          <span class="text-weight-bold">Desarrollo Social</span>
+        </q-toolbar-title>
+
+        <!-- Modo claro/oscuro -->
+        <q-btn
+          flat
+          round
+          dense
+          :icon="$q.dark.isActive ? 'light_mode' : 'dark_mode'"
+          @click="$q.dark.toggle()"
+        >
+          <q-tooltip>
+            {{ $q.dark.isActive ? 'Modo claro' : 'Modo oscuro' }}
+          </q-tooltip>
+        </q-btn>
 
         <!-- Menú de usuario -->
-        <q-btn-dropdown
-          flat
-          dense
-          :label="userName"
-          icon="account_circle"
-          class="q-ml-md"
-        >
-          <q-list>
-            <q-item clickable v-close-popup @click="logout">
+        <q-btn-dropdown flat no-caps dense class="q-ml-sm user-menu" content-class="user-menu-popup">
+          <template #label>
+            <q-avatar color="primary" text-color="white" size="30px" class="q-mr-sm">
+              {{ userInitial }}
+            </q-avatar>
+            <div class="column items-start gt-xs">
+              <span class="text-body2 text-weight-medium lh-tight">{{ userName }}</span>
+              <span class="text-caption text-grey-6 lh-tight">{{ userRol }}</span>
+            </div>
+          </template>
+          <q-list style="min-width: 210px">
+            <q-item clickable v-close-popup @click="openPasswordDialog">
               <q-item-section avatar>
-                <q-icon name="logout" />
+                <q-icon name="lock_reset" />
               </q-item-section>
               <q-item-section>
-                <q-item-label>Cerrar Sesión</q-item-label>
+                <q-item-label>Cambiar contraseña</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-item clickable v-close-popup @click="logout">
+              <q-item-section avatar>
+                <q-icon name="logout" color="negative" />
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>Cerrar sesión</q-item-label>
               </q-item-section>
             </q-item>
           </q-list>
@@ -35,95 +67,107 @@
       </q-toolbar>
     </q-header>
 
-    <q-drawer v-model="leftDrawerOpen" bordered>
-      <q-list padding>
-        <q-item>
-          <q-item-section>
-            <q-item-label class="text-h6 text-bold"
-              >Mapa Madariaga</q-item-label
-            >
-          </q-item-section>
-        </q-item>
+    <q-drawer v-model="leftDrawerOpen" bordered :width="264">
+      <div class="drawer-brand row items-center no-wrap q-pa-md">
+        <q-avatar color="primary" text-color="white" icon="map" size="40px" class="q-mr-md" />
+        <div class="text-subtitle1 text-weight-bold lh-tight">Desarrollo Social</div>
+      </div>
+
+      <q-separator />
+
+      <q-list padding class="nav-list">
+        <q-item-label header class="nav-label">Navegación</q-item-label>
         <q-item
+          v-for="item in navItems"
+          :key="item.path"
           clickable
-          @click="$router.push('/home')"
-          :active="$route.path === '/home'"
-          active-class="bg-primary text-white"
           v-ripple
+          :active="$route.path === item.path"
+          active-class="nav-active"
+          class="nav-item"
+          @click="$router.push(item.path)"
         >
-          <q-tooltip anchor="center right" self="center left" :offset="[10, 0]">
-            Mapa Madariaga
-          </q-tooltip>
-
           <q-item-section avatar>
-            <q-icon name="table_chart" />
+            <q-icon :name="item.icon" />
           </q-item-section>
-
           <q-item-section>
-            <q-item-label>Inicio</q-item-label>
+            <q-item-label>{{ item.label }}</q-item-label>
+            <q-item-label caption>{{ item.caption }}</q-item-label>
           </q-item-section>
         </q-item>
-        <q-item
-          clickable
-          @click="$router.push('/tabla')"
-          :active="$route.path === '/tabla'"
-          active-class="bg-primary text-white"
-          v-ripple
-        >
-          <q-tooltip anchor="center right" self="center left" :offset="[10, 0]">
-            Ir a Marcadores
-          </q-tooltip>
-
-          <q-item-section avatar>
-            <q-icon name="table_chart" />
-          </q-item-section>
-
-          <q-item-section>
-            <q-item-label>Marcadores</q-item-label>
-          </q-item-section>
-        </q-item>
-        <q-item
-          clickable
-          @click="$router.push('/dashboard')"
-          :active="$route.path === '/dashboard'"
-          active-class="bg-primary text-white"
-          v-ripple
-        >
-          <q-tooltip anchor="center right" self="center left" :offset="[10, 0]">
-            Ir a Dashboard
-          </q-tooltip>
-
-          <q-item-section avatar>
-            <q-icon name="table_chart" />
-          </q-item-section>
-
-          <q-item-section>
-            <q-item-label>Dashboard</q-item-label>
-          </q-item-section>
-        </q-item>
-        <q-btn
-          :icon="$q.dark.isActive ? 'light_mode' : 'dark_mode'"
-          class="fixed-top-right q-mt-md q-mr-sm"
-          :color="$q.dark.isActive ? 'white' : 'dark'"
-          :text-color="$q.dark.isActive ? 'black' : 'white'"
-          @click="$q.dark.toggle()"
-        >
-          <q-tooltip>
-            {{ $q.dark.isActive ? 'Modo Claro' : 'Modo Oscuro' }}
-          </q-tooltip>
-        </q-btn>
       </q-list>
     </q-drawer>
 
+    <q-dialog v-model="passwordDialog" persistent>
+      <q-card style="width: 420px; max-width: 92vw">
+        <q-card-section class="row items-center q-pb-none">
+          <q-avatar color="primary" text-color="white" icon="lock_reset" size="40px" class="q-mr-md" />
+          <div>
+            <div class="text-h6 lh-tight">Cambiar contraseña</div>
+            <div class="text-caption text-grey-6">Elegí una contraseña nueva de al menos 6 caracteres</div>
+          </div>
+        </q-card-section>
+        <q-form @submit.prevent="changePassword">
+          <q-card-section class="q-gutter-md">
+            <q-input
+              v-model="currentPassword"
+              label="Contraseña actual"
+              type="password"
+              outlined
+              dense
+              :rules="[(v) => !!v || 'Requerida']"
+            />
+            <q-input
+              v-model="newPassword"
+              label="Nueva contraseña"
+              type="password"
+              outlined
+              dense
+              :rules="[
+                (v) => !!v || 'Requerida',
+                (v) => v.length >= 6 || 'Mínimo 6 caracteres',
+                (v) =>
+                  v !== currentPassword || 'Debe ser distinta a la actual',
+              ]"
+            />
+            <q-input
+              v-model="confirmPassword"
+              label="Repetir nueva contraseña"
+              type="password"
+              outlined
+              dense
+              :rules="[(v) => v === newPassword || 'No coinciden']"
+            />
+          </q-card-section>
+          <q-card-actions align="right" class="q-px-md q-pb-md">
+            <q-btn flat label="Cancelar" v-close-popup :disable="savingPassword" />
+            <q-btn
+              unelevated
+              color="primary"
+              label="Guardar"
+              type="submit"
+              :loading="savingPassword"
+            />
+          </q-card-actions>
+        </q-form>
+      </q-card>
+    </q-dialog>
+
     <q-page-container class="no-scroll full-height">
-      <router-view class="no-scroll full-height" />
+      <router-view v-slot="{ Component }">
+        <component :is="Component" class="no-scroll full-height" />
+      </router-view>
     </q-page-container>
   </q-layout>
 </template>
 
 <script lang="ts">
-import { defineComponent, ref, computed } from 'vue';
+import { defineComponent, ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
+import { useQuasar } from 'quasar';
+import axios from 'axios';
+import { clearSession, getSessionRemainingMs } from 'src/utils/session';
+import { API_URL } from 'src/utils/api';
 
 export default defineComponent({
   name: 'MainLayout',
@@ -131,6 +175,71 @@ export default defineComponent({
   setup() {
     const leftDrawerOpen = ref(false);
     const router = useRouter();
+    const $q = useQuasar();
+
+    const navItems = [
+      { path: '/home', label: 'Inicio', caption: 'Mapa de marcadores', icon: 'map' },
+      { path: '/tabla', label: 'Marcadores', caption: 'Informes y búsqueda', icon: 'table_rows' },
+      { path: '/dashboard', label: 'Dashboard', caption: 'Métricas y gráficos', icon: 'insights' },
+    ];
+
+    // Cambio de contraseña
+    const passwordDialog = ref(false);
+    const currentPassword = ref('');
+    const newPassword = ref('');
+    const confirmPassword = ref('');
+    const savingPassword = ref(false);
+
+    const openPasswordDialog = () => {
+      currentPassword.value = '';
+      newPassword.value = '';
+      confirmPassword.value = '';
+      passwordDialog.value = true;
+    };
+
+    const changePassword = async () => {
+      savingPassword.value = true;
+      try {
+        await axios.post(
+          `${API_URL}/auth/change-password`,
+          {
+            currentPassword: currentPassword.value,
+            newPassword: newPassword.value,
+          },
+          {
+            headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+          }
+        );
+        passwordDialog.value = false;
+        $q.notify({ type: 'positive', message: 'Contraseña actualizada' });
+      } catch (error: unknown) {
+        const status = axios.isAxiosError(error) ? error.response?.status : 0;
+        $q.notify({
+          type: 'negative',
+          message:
+            status === 400
+              ? 'La contraseña actual es incorrecta o la nueva es inválida'
+              : status === 401
+                ? 'Sesión desactualizada, volvé a iniciar sesión'
+                : 'No se pudo cambiar la contraseña',
+        });
+      } finally {
+        savingPassword.value = false;
+      }
+    };
+
+    // Cierra la sesión automáticamente al cumplirse el día
+    let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+    onMounted(() => {
+      const remaining = getSessionRemainingMs();
+      // setTimeout admite hasta ~24.8 días, suficiente para 24 h
+      expiryTimer = setTimeout(() => {
+        clearSession();
+        $q.notify({ type: 'warning', message: 'Tu sesión expiró' });
+        void router.push('/');
+      }, Math.max(remaining, 0));
+    });
+    onBeforeUnmount(() => clearTimeout(expiryTimer));
 
     // Obtener el nombre del usuario desde localStorage
     const userName = computed(() => {
@@ -150,15 +259,32 @@ export default defineComponent({
       return 'Usuario';
     });
 
+    const userInitial = computed(() =>
+      String(userName.value).charAt(0).toUpperCase()
+    );
+
+    const userRol = computed(() => {
+      const rol = localStorage.getItem('rol') || '';
+      return rol ? rol.charAt(0).toUpperCase() + rol.slice(1) : 'Visor';
+    });
+
     const logout = () => {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      localStorage.removeItem('rol');
-      router.push('/');
+      clearSession();
+      void router.push('/');
     };
 
     return {
+      navItems,
+      passwordDialog,
+      currentPassword,
+      newPassword,
+      confirmPassword,
+      savingPassword,
+      openPasswordDialog,
+      changePassword,
       userName,
+      userInitial,
+      userRol,
       logout,
       leftDrawerOpen,
       toggleLeftDrawer() {
@@ -182,4 +308,35 @@ body,
 .no-scroll {
   overflow: hidden !important;
 }
+
+.lh-tight {
+  line-height: 1.2;
+}
+
+.app-header {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.nav-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.nav-item {
+  border-radius: 10px;
+  margin: 2px 8px;
+  min-height: 52px;
+}
+
+.nav-item.nav-active {
+  background: var(--q-primary);
+  color: #fff;
+}
+
+.nav-item.nav-active .q-item__label--caption {
+  color: rgba(255, 255, 255, 0.8);
+}
+
 </style>

@@ -1,73 +1,81 @@
 <template>
-  <div class="login-container q-pa-xl flex flex-center column">
-    <div class="header-section q-mb-lg text-center">
-      <h2 class="main-title text-primary text-h4 text-weight-bold">
-        Desarrollo Social
-      </h2>
-    </div>
-
-    <q-card class="login-card q-pa-lg shadow-8 bg-white" style="width: 100%; max-width: 400px" elevated>
-      <q-card-section class="text-center q-pb-sm welcome-section">
-        <q-icon name="login" size="56px" color="primary" class="q-mb-md" />
-        <div class="text-h5 text-weight-bold text-dark">Bienvenido</div>
-        <div class="text-body1 text-grey-7">
-          Ingresa tus credenciales para continuar
-        </div>
-      </q-card-section>
-
-      <q-card-section>
-        <q-form @submit.prevent="goToHome" class="q-gutter-md">
-          <q-input v-model="username" label="Usuario" outlined dense label-color="primary" bg-color="blue-grey-1"
-            :rules="[val => !!val || 'El usuario es requerido']" class="animated-input">
-            <template v-slot:prepend>
-              <q-icon name="person" color="primary" />
-            </template>
-          </q-input>
-
-          <q-input v-model="password" label="Contraseña" type="password" outlined dense label-color="primary"
-            bg-color="blue-grey-1" :rules="[val => !!val || 'La contraseña es requerida']" class="animated-input">
-            <template v-slot:prepend>
-              <q-icon name="lock" color="primary" />
-            </template>
-          </q-input>
-
-          <q-btn :loading="loading" label="Ingresar al Sistema" color="primary" class="full-width login-btn q-mt-md"
-            size="lg" type="submit" unelevated rounded :disable="!username || !password">
-            <template v-slot:loading>
-              <q-spinner-hourglass class="on-left" />
-              Validando...
-            </template>
-          </q-btn>
-        </q-form>
-      </q-card-section>
-
-      <q-card-section v-if="errorMessage" class="q-pt-none">
-        <q-banner class="text-white bg-negative rounded-borders">
-          <template v-slot:avatar>
-            <q-icon name="error" />
-          </template>
-          {{ errorMessage }}
-        </q-banner>
-      </q-card-section>
-
-      <q-separator class="q-my-md" />
-
-      <q-card-section class="text-center q-pt-none q-pb-none">
-        <!-- <div class="text-caption text-grey-6 text-weight-medium">
-          Desarrollo Social
-        </div> -->
-        <!-- <div class="text-caption text-grey-5">
-          Sistema seguro y confiable
-        </div> -->
-      </q-card-section>
-    </q-card>
-
-    <div class="footer-section q-mt-lg">
-      <div class="text-body2 text-grey-6 text-center">
-        <q-icon name="shield" size="16px" class="q-mr-xs" />
-        Desarrollado por <strong>Informática Madariaga</strong>
+  <div class="login-page">
+    <!-- Panel de marca (solo escritorio) -->
+    <aside class="brand-panel gt-sm">
+      <div class="brand-content">
+        <q-icon name="map" size="64px" />
+        <h1 class="brand-title">Desarrollo Social</h1>
+        <p class="brand-text">
+          Relevamiento territorial y seguimiento de programas de la Secretaría
+          de Desarrollo Social.
+        </p>
+        <ul class="brand-list">
+          <li><q-icon name="place" size="18px" /> Ubicación de familias y marcadores</li>
+          <li><q-icon name="groups" size="18px" /> Integrantes y programas activos</li>
+          <li><q-icon name="insights" size="18px" /> Métricas por año</li>
+        </ul>
       </div>
-    </div>
+      <div class="brand-footer">Desarrollado por <strong>Informática Madariaga</strong></div>
+    </aside>
+
+    <!-- Formulario -->
+    <main class="form-panel">
+      <q-btn flat round dense class="theme-toggle" :icon="$q.dark.isActive ? 'light_mode' : 'dark_mode'"
+        @click="$q.dark.toggle()">
+        <q-tooltip>{{ $q.dark.isActive ? 'Modo claro' : 'Modo oscuro' }}</q-tooltip>
+      </q-btn>
+      <q-card flat class="login-card">
+        <q-card-section class="q-pb-none">
+          <q-avatar color="primary" text-color="white" icon="lock" size="48px" class="q-mb-md lt-md" />
+          <div class="text-h5 text-weight-bold">Iniciar sesión</div>
+          <div class="text-body2 text-grey-7 q-mt-xs">
+            Ingresá tus credenciales para continuar
+          </div>
+        </q-card-section>
+
+        <q-card-section>
+          <q-form @submit.prevent="goToHome" class="login-form">
+            <q-input v-model="username" label="Usuario" outlined autocomplete="username"
+              :rules="[(val) => !!val || 'El usuario es requerido']" hide-bottom-space>
+              <template #prepend>
+                <q-icon name="person" />
+              </template>
+            </q-input>
+
+            <q-input v-model="password" label="Contraseña" :type="showPassword ? 'text' : 'password'" outlined
+              autocomplete="current-password" :rules="[(val) => !!val || 'La contraseña es requerida']"
+              hide-bottom-space>
+              <template #prepend>
+                <q-icon name="lock" />
+              </template>
+              <template #append>
+                <q-icon :name="showPassword ? 'visibility_off' : 'visibility'" class="cursor-pointer"
+                  @click="showPassword = !showPassword" />
+              </template>
+            </q-input>
+
+            <q-banner v-if="errorMessage" dense rounded class="bg-red-1 text-negative">
+              <template #avatar>
+                <q-icon name="error_outline" color="negative" />
+              </template>
+              {{ errorMessage }}
+            </q-banner>
+
+            <q-btn :loading="loading" label="Ingresar al sistema" color="primary" class="full-width q-mt-lg"
+              size="lg" type="submit" unelevated :disable="!username || !password">
+              <template #loading>
+                <q-spinner class="on-left" />
+                Validando...
+              </template>
+            </q-btn>
+          </q-form>
+        </q-card-section>
+
+        <q-card-section class="text-center text-caption text-grey-6 lt-md">
+          Desarrollado por <strong>Informática Madariaga</strong>
+        </q-card-section>
+      </q-card>
+    </main>
   </div>
 </template>
 
@@ -76,9 +84,12 @@
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
+import { saveSession } from 'src/utils/session';
+import { API_URL } from 'src/utils/api';
 
 const username = ref('');
 const password = ref('');
+const showPassword = ref(false);
 const loading = ref(false);
 const errorMessage = ref('');
 const router = useRouter();
@@ -93,7 +104,7 @@ const goToHome = async () => {
   errorMessage.value = '';
 
   try {
-    const response = await axios.post('http://179.43.127.133:3006/auth/login', {
+    const response = await axios.post(`${API_URL}/auth/login`, {
       name: username.value,
       password: password.value,
     });
@@ -101,9 +112,7 @@ const goToHome = async () => {
     const { access_token, username: name, rol } = response.data;
 
     // Guarda token y datos del usuario
-    localStorage.setItem('token', access_token);
-    localStorage.setItem('user', name);
-    localStorage.setItem('rol', rol);
+    saveSession({ token: access_token, user: name, rol });
 
     router.push('/home');
   } catch (error: unknown) {
@@ -116,93 +125,118 @@ const goToHome = async () => {
 </script>
 
 <style scoped>
-.login-container {
+.login-page {
   height: 100dvh;
-  background: linear-gradient(135deg, #f8f9fa 0%, #e3f2fd 100%);
+  display: flex;
+  background: var(--app-surface);
+}
+
+/* Panel de marca */
+.brand-panel {
+  flex: 1 1 52%;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: space-between;
+  padding: 48px 56px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.14), transparent 45%),
+    linear-gradient(145deg, #0d47a1 0%, #1565c0 55%, #0288d1 100%);
+}
+
+.brand-content {
+  margin: auto 0;
+  max-width: 460px;
+}
+
+.brand-title {
+  font-size: 2.6rem;
+  line-height: 1.1;
+  font-weight: 700;
+  margin: 16px 0 12px;
+}
+
+.brand-text {
+  font-size: 1.05rem;
+  line-height: 1.55;
+  opacity: 0.88;
+  margin: 0 0 28px;
+}
+
+.brand-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  font-size: 0.95rem;
+}
+
+.brand-list li {
+  display: flex;
   align-items: center;
+  gap: 10px;
+  opacity: 0.95;
+}
+
+.brand-footer {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+/* Formulario */
+.form-panel {
+  flex: 1 1 48%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.form-panel {
   position: relative;
-  color: #424242;
 }
 
-.login-container::before {
-  content: '';
+.theme-toggle {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"...>');
-  opacity: 0.03;
-  pointer-events: none;
+  top: 16px;
+  right: 16px;
 }
 
-.main-title {
-  font-family: 'Roboto', sans-serif;
-  color: #1565c0;
-  font-size: 3.5rem;
-  font-weight: 400;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+.login-form {
+  display: grid;
+  gap: 16px;
 }
 
 .login-card {
-  animation: fadeInUp 0.6s ease;
+  width: 100%;
+  max-width: 400px;
+  background: transparent;
+  animation: fadeInUp 0.5s ease;
 }
 
 @keyframes fadeInUp {
-  0% {
+  from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(16px);
   }
 
-  100% {
+  to {
     opacity: 1;
     transform: translateY(0);
   }
 }
 
+@media (max-width: 1023px) {
+  .login-page {
+    background: linear-gradient(135deg, #f3f6fb 0%, #e3f2fd 100%);
+  }
 
-.q-input__control,
-.q-input__label {
-  color: #424242;
-}
-
-.q-field__control {
-  background-color: rgba(255, 255, 255, 0.8);
-  border-color: rgba(0, 0, 0, 0.12);
-}
-
-.q-field--outlined .q-field__control {
-  border-color: rgba(0, 0, 0, 0.12);
-}
-
-.q-field--outlined .q-field__control:hover {
-  border-color: #1976d2;
-}
-
-.q-btn {
-  background-color: #1976d2;
-  color: white;
-}
-
-.q-btn:hover {
-  background-color: #1565c0;
-  box-shadow: 0 2px 10px rgba(25, 118, 210, 0.3);
-}
-
-.footer-section .text-body2,
-.footer-section .text-caption {
-  color: #757575;
-}
-
-.q-banner {
-  background-color: #c62828 !important;
-  color: white;
-}
-
-.q-separator {
-  background-color: rgba(0, 0, 0, 0.12);
+  .form-panel .login-card {
+    background: var(--app-surface);
+    padding: 16px 8px;
+    box-shadow: var(--app-shadow);
+  }
 }
 </style>
