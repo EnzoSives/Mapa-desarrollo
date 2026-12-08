@@ -1,738 +1,1264 @@
 <template>
-  <q-page class="dashboard-page dashboard-scrollable">
-    <!-- Header -->
-    <div class="dashboard-header bg-primary">
-      <div class="row items-center q-mb-sm">
-        <div class="col">
-          <div class="text-white text-h6" style="opacity: 0.8">
-            Resumen estadístico del sistema
+  <q-page class="dashboard-page" :style-fn="estiloPagina">
+    <div class="dashboard-content">
+      <header class="dashboard-header">
+        <div>
+          <p class="dashboard-section">Dashboard</p>
+          <h1>Resumen de atención social</h1>
+          <p class="dashboard-description">
+            Informes, programas y cobertura por barrio.
+          </p>
+        </div>
+
+        <div class="year-filter">
+          <label for="dashboard-year">Año de registro</label>
+          <div class="year-control">
+            <q-icon name="calendar_today" aria-hidden="true" />
+            <select id="dashboard-year" v-model="anioSeleccionado">
+              <option :value="null">Todos los años</option>
+              <option
+                v-for="anio in aniosDisponibles"
+                :key="anio"
+                :value="anio"
+              >
+                {{ anio }}
+              </option>
+            </select>
+            <q-icon name="expand_more" aria-hidden="true" class="year-arrow" />
           </div>
         </div>
-        <div class="col-auto">
-          <q-select v-model="selectedYear" :options="yearOptions" emit-value map-options dense outlined dark
-            label="Filtrar por año" style="min-width: 180px" class="year-filter-select">
-            <template #prepend>
-              <q-icon name="calendar_today" />
-            </template>
-          </q-select>
-        </div>
-      </div>
-      <div v-if="selectedYear !== null" class="text-white text-caption" style="opacity: 0.7">
-        <q-icon name="filter_list" size="xs" class="q-mr-xs" />
-        Mostrando datos del año {{ selectedYear }} — {{ filteredMarcadores.length }} informes
-      </div>
-    </div>
+      </header>
 
-    <div class="dashboard-content q-pa-md">
-      <!-- Tarjetas de métricas principales -->
-      <div class="row q-col-gutter-md q-mb-lg">
+      <section
+        v-if="cargando"
+        class="dashboard-card dashboard-state"
+        role="status"
+      >
+        <q-spinner color="primary" size="32px" />
+        <p>Cargando informes…</p>
+      </section>
+      <section
+        v-else-if="errorDeCarga"
+        class="dashboard-card dashboard-state"
+        role="status"
+      >
+        <q-icon name="cloud_off" size="32px" aria-hidden="true" />
+        <h2>No se pudieron cargar los informes</h2>
+        <q-btn
+          unelevated
+          color="primary"
+          label="Volver a intentar"
+          @click="cargarDashboard"
+        />
+      </section>
+      <section
+        v-else-if="resumen.informes === 0"
+        class="dashboard-card dashboard-state"
+        role="status"
+      >
+        <q-icon name="description" size="32px" aria-hidden="true" />
+        <h2>No hay informes registrados</h2>
+        <p v-if="anioSeleccionado !== null">
+          Elegí otro año para ver sus informes.
+        </p>
+      </section>
 
-        <div class="col-12 col-sm-6 col-md-3">
-          <q-card class="metric-card bg-secondary text-white">
-            <q-card-section class="q-pa-lg">
-              <div class="row items-center no-wrap">
-                <div class="col">
-                  <div class="metric-value">{{ totalInformes }}</div>
-                  <div class="metric-label">Total de Informes</div>
-                </div>
-                <div class="metric-icon">
-                  <q-icon name="description" size="xl" />
-                </div>
+      <template v-else>
+        <section
+          class="summary-grid"
+          aria-label="Totales del período"
+          aria-live="polite"
+        >
+          <article
+            v-for="metrica in metricas"
+            :key="metrica.label"
+            class="dashboard-card metric-card"
+          >
+            <div class="metric-icon" :class="metrica.color">
+              <q-icon :name="metrica.icono" size="20px" aria-hidden="true" />
+            </div>
+            <div class="metric-label">{{ metrica.label }}</div>
+            <div class="metric-value">{{ numero.format(metrica.valor) }}</div>
+          </article>
+        </section>
+
+        <div class="primary-grid">
+          <section
+            class="dashboard-card detail-card"
+            aria-labelledby="titulo-informes"
+          >
+            <div class="card-heading chart-heading">
+              <div>
+                <h2 id="titulo-informes">
+                  {{
+                    anioSeleccionado === null && !verTodosPorMes
+                      ? 'Informes por año'
+                      : 'Informes por mes'
+                  }}
+                </h2>
+                <p>
+                  {{
+                    anioSeleccionado === null
+                      ? 'Registros según su fecha de alta'
+                      : 'Registros de ' + anioSeleccionado
+                  }}
+                </p>
               </div>
-            </q-card-section>
-          </q-card>
+              <q-toggle
+                v-if="anioSeleccionado === null && aniosDisponibles.length"
+                v-model="verTodosPorMes"
+                dense
+                label="Ver por mes"
+              />
+              <q-toggle
+                v-else-if="anioAnterior !== null"
+                dense
+                :model-value="comparacionActiva"
+                :label="'Comparar con ' + anioAnterior"
+                @update:model-value="comparar = $event"
+              />
+            </div>
+
+            <div v-if="seriesInformes.length" class="chart-container">
+              <apexchart
+                :key="
+                  String(anioSeleccionado) +
+                  ':' +
+                  verTodosPorMes +
+                  ':' +
+                  comparacionActiva
+                "
+                type="bar"
+                height="252"
+                width="100%"
+                :options="opcionesGrafico"
+                :series="seriesInformes"
+              />
+            </div>
+            <p v-else class="panel-empty">No hay informes con fecha de alta.</p>
+            <p v-if="sinFecha" class="chart-note">
+              Informes sin fecha de alta: {{ numero.format(sinFecha) }}.
+            </p>
+          </section>
+
+          <section
+            class="dashboard-card detail-card"
+            aria-labelledby="titulo-vulnerabilidad"
+          >
+            <header class="card-heading chart-heading">
+              <div>
+                <h2 id="titulo-vulnerabilidad">Vulnerabilidad</h2>
+                <p>Distribución de informes por nivel</p>
+              </div>
+              <q-btn
+                flat
+                dense
+                no-wrap
+                :label="detalleVulnerabilidad ? 'Ver gráfico' : 'Ver detalle'"
+                :aria-label="
+                  detalleVulnerabilidad
+                    ? 'Ver gráfico de vulnerabilidad'
+                    : 'Ver detalle de vulnerabilidad'
+                "
+                @click="detalleVulnerabilidad = !detalleVulnerabilidad"
+              />
+            </header>
+            <apexchart
+              v-if="!detalleVulnerabilidad"
+              :key="String(anioSeleccionado)"
+              class="chart-container"
+              type="donut"
+              height="252"
+              width="100%"
+              :options="graficoVulnerabilidad"
+              :series="nivelesConInformes.map((nivel) => nivel.cantidad)"
+            />
+            <div v-else>
+              <div class="distribution-bar" aria-hidden="true">
+                <span
+                  v-for="nivel in distribucion"
+                  :key="nivel.label"
+                  :style="{
+                    flexGrow: nivel.cantidad,
+                    backgroundColor: nivel.color,
+                  }"
+                />
+              </div>
+              <ul class="distribution-list">
+                <li v-for="nivel in distribucion" :key="nivel.label">
+                  <span
+                    class="level-dot"
+                    :style="{ backgroundColor: nivel.color }"
+                    aria-hidden="true"
+                  />
+                  <span>{{ nivel.label }}</span>
+                  <strong>{{ numero.format(nivel.cantidad) }}</strong>
+                  <span class="level-percent">{{
+                    porcentaje.format(nivel.cantidad / resumen.informes)
+                  }}</span>
+                </li>
+              </ul>
+            </div>
+          </section>
         </div>
 
-        <div class="col-12 col-sm-6 col-md-3">
-          <q-card class="metric-card bg-warning text-white">
-            <q-card-section class="q-pa-lg">
-              <div class="row items-center no-wrap">
-                <div class="col">
-                  <div class="metric-value">{{ totalIntegrantes }}</div>
-                  <div class="metric-label">Total Integrantes</div>
-                </div>
-                <div class="metric-icon">
-                  <q-icon name="people" size="xl" />
-                </div>
+        <div class="secondary-grid">
+          <section
+            class="dashboard-card detail-card"
+            aria-labelledby="titulo-barrios"
+          >
+            <header class="card-heading chart-heading">
+              <div>
+                <h2 id="titulo-barrios">Informes por barrio</h2>
+                <p>Barrio declarado en cada informe</p>
               </div>
-            </q-card-section>
-          </q-card>
+              <q-btn
+                v-if="resumen.barrios.length"
+                flat
+                dense
+                no-wrap
+                :label="detalleBarrios ? 'Ver gráfico' : 'Ver detalle'"
+                :aria-label="
+                  detalleBarrios
+                    ? 'Ver gráfico por barrio'
+                    : 'Ver detalle por barrio'
+                "
+                @click="detalleBarrios = !detalleBarrios"
+              />
+            </header>
+            <apexchart
+              v-if="resumen.barrios.length && !detalleBarrios"
+              :key="String(anioSeleccionado)"
+              class="chart-container"
+              type="donut"
+              height="286"
+              width="100%"
+              :options="graficoBarrios"
+              :series="resumen.barrios.map((barrio) => barrio.cantidad)"
+            />
+            <ul
+              v-else-if="resumen.barrios.length"
+              id="dashboard-barrios"
+              class="ranking-list"
+            >
+              <li v-for="barrio in barriosVisibles" :key="barrio.label">
+                <div>
+                  <span>{{ barrio.label }}</span
+                  ><strong>{{ numero.format(barrio.cantidad) }}</strong>
+                </div>
+                <div class="ranking-track" aria-hidden="true">
+                  <span
+                    :style="{
+                      width: porcentajeBarra(
+                        barrio.cantidad,
+                        resumen.barrios[0].cantidad
+                      ),
+                    }"
+                  />
+                </div>
+              </li>
+            </ul>
+            <p v-else class="panel-empty">Todavía no hay barrios informados.</p>
+            <div
+              v-if="
+                (detalleBarrios && resumen.barrios.length > 5) ||
+                resumen.sinBarrio
+              "
+              class="panel-footer"
+            >
+              <p v-if="resumen.sinBarrio" class="chart-note">
+                Sin barrio: {{ numero.format(resumen.sinBarrio) }}.
+              </p>
+              <q-btn
+                v-if="detalleBarrios && resumen.barrios.length > 5"
+                flat
+                dense
+                :label="
+                  verTodosLosBarrios ? 'Mostrar menos' : 'Ver todos los barrios'
+                "
+                :icon-right="verTodosLosBarrios ? 'expand_less' : 'expand_more'"
+                :aria-expanded="verTodosLosBarrios"
+                aria-controls="dashboard-barrios"
+                @click="verTodosLosBarrios = !verTodosLosBarrios"
+              />
+            </div>
+          </section>
+
+          <section
+            class="dashboard-card detail-card"
+            aria-labelledby="titulo-programas"
+          >
+            <header class="card-heading chart-heading">
+              <div>
+                <h2 id="titulo-programas">Programas por tipo</h2>
+                <p>
+                  Programas registrados como activos en los informes del período
+                </p>
+              </div>
+              <q-btn
+                v-if="resumen.programas.length"
+                flat
+                dense
+                no-wrap
+                :label="detalleProgramas ? 'Ver gráfico' : 'Ver detalle'"
+                :aria-label="
+                  detalleProgramas
+                    ? 'Ver gráfico de programas'
+                    : 'Ver detalle de programas'
+                "
+                @click="detalleProgramas = !detalleProgramas"
+              />
+            </header>
+            <apexchart
+              v-if="resumen.programas.length && !detalleProgramas"
+              :key="String(anioSeleccionado)"
+              class="chart-container"
+              type="bar"
+              :height="Math.max(252, 60 + resumen.programas.length * 35)"
+              width="100%"
+              :options="graficoProgramas"
+              :series="seriesProgramas"
+            />
+            <ul
+              v-else-if="resumen.programas.length"
+              class="ranking-list ranking-programas"
+            >
+              <li v-for="programa in resumen.programas" :key="programa.label">
+                <div>
+                  <span>{{ programa.label }}</span
+                  ><strong>{{ numero.format(programa.cantidad) }}</strong>
+                </div>
+                <div class="ranking-track" aria-hidden="true">
+                  <span
+                    :style="{
+                      width: porcentajeBarra(
+                        programa.cantidad,
+                        resumen.programas[0].cantidad
+                      ),
+                    }"
+                  />
+                </div>
+              </li>
+            </ul>
+            <p v-else class="panel-empty">
+              No hay programas activos en estos informes.
+            </p>
+          </section>
         </div>
 
-        <div class="col-12 col-sm-6 col-md-3">
-          <q-card class="metric-card bg-info text-white">
-            <q-card-section class="q-pa-lg">
-              <div class="row items-center no-wrap">
-                <div class="col">
-                  <div class="metric-value">{{ totalProgramas }}</div>
-                  <div class="metric-label">Programas Activos</div>
-                </div>
-                <div class="metric-icon">
-                  <q-icon name="assignment" size="xl" />
-                </div>
-              </div>
-            </q-card-section>
-          </q-card>
-        </div>
-
-        <div class="col-12 col-sm-6 col-md-3">
-          <q-card class="metric-card metric-card-barrios text-white">
-            <q-card-section class="q-pa-lg">
-              <div class="row items-center no-wrap">
-                <div class="col">
-                  <div class="metric-value">{{ barriosActivos }}</div>
-                  <div class="metric-label">Barrios Activos</div>
-                </div>
-                <div class="metric-icon">
-                  <q-icon name="location_city" size="xl" />
-                </div>
-              </div>
-            </q-card-section>
-          </q-card>
-        </div>
-      </div>
-
-      <!-- Primera fila de gráficos -->
-      <div class="row q-col-gutter-md q-mb-lg">
-        <div class="col-12 col-lg-8">
-          <q-card class="chart-card">
-            <q-card-section>
-              <div class="chart-header">
-                <div class="chart-title">Informes Cargados</div>
-                <div class="chart-subtitle">
-                  Evolución mensual de informes registrados
-                  <span v-if="selectedYear !== null" class="q-ml-xs">
-                    — {{ selectedYear }}
-                  </span>
-                </div>
-              </div>
-              <apexchart type="bar" height="350" :options="chartOptionsInformes" :series="seriesInformes" />
-            </q-card-section>
-          </q-card>
-        </div>
-
-        <div class="col-12 col-lg-4">
-          <q-card class="chart-card">
-            <q-card-section>
-              <div class="chart-header">
-                <div class="chart-title">Vulnerabilidad</div>
-                <div class="chart-subtitle">Distribución por nivel</div>
-              </div>
-              <apexchart type="donut" height="350" :options="chartOptionsVulnerabilidad"
-                :series="seriesVulnerabilidad" />
-            </q-card-section>
-          </q-card>
-        </div>
-      </div>
-
-      <!-- Segunda fila de gráficos -->
-      <div class="row q-col-gutter-md q-mb-lg">
-        <div class="col-12 col-lg-8">
-          <q-card class="chart-card">
-            <q-card-section>
-              <div class="chart-header">
-                <div class="chart-title">Marcadores por Barrios</div>
-                <div class="chart-subtitle">Distribución geográfica</div>
-              </div>
-              <apexchart type="donut" height="350" :options="chartOptionsBarrios" :series="seriesBarrios" />
-            </q-card-section>
-          </q-card>
-        </div>
-
-        <div class="col-12 col-lg-4">
-          <q-card class="chart-card">
-            <q-card-section>
-              <div class="chart-header">
-                <div class="chart-title">Programas por Tipo</div>
-                <div class="chart-subtitle">Distribución de programas activos</div>
-              </div>
-              <apexchart type="bar" height="350" :options="chartOptionsProgramas" :series="seriesProgramas" />
-            </q-card-section>
-          </q-card>
-        </div>
-      </div>
-
-      <!-- Métricas clave -->
-      <div class="row q-col-gutter-md">
-        <div class="col-12">
-          <q-card class="chart-card">
-            <q-card-section>
-              <div class="chart-header">
-                <div class="chart-title">Métricas Clave</div>
-                <div class="chart-subtitle">Resumen estadístico</div>
-              </div>
-              <div class="row q-col-gutter-md">
-                <div class="col-12 col-sm-6 col-md-3">
-                  <div class="metric-item">
-                    <q-icon name="group" size="md" color="primary" class="q-mb-sm" />
-                    <div class="metric-item-label">Promedio de integrantes por familia</div>
-                    <div class="metric-item-value">{{ promedioIntegrantes }}</div>
-                  </div>
-                </div>
-                <div class="col-12 col-sm-6 col-md-3">
-                  <div class="metric-item">
-                    <q-icon name="accessibility_new" size="md" color="negative" class="q-mb-sm" />
-                    <div class="metric-item-label">Familias con CUD</div>
-                    <div class="metric-item-value">{{ familiasConCUD }}%</div>
-                  </div>
-                </div>
-                <div class="col-12 col-sm-6 col-md-3">
-                  <div class="metric-item">
-                    <q-icon name="health_and_safety" size="md" color="positive" class="q-mb-sm" />
-                    <div class="metric-item-label">Familias con obra social</div>
-                    <div class="metric-item-value">{{ familiasConObraSocial }}%</div>
-                  </div>
-                </div>
-                <div class="col-12 col-sm-6 col-md-3">
-                  <div class="metric-item">
-                    <q-icon name="place" size="md" color="warning" class="q-mb-sm" />
-                    <div class="metric-item-label">Barrio más representado</div>
-                    <div class="metric-item-value text-ellipsis">{{ barrioMasRepresentado }}</div>
-                  </div>
-                </div>
-              </div>
-            </q-card-section>
-          </q-card>
-        </div>
-      </div>
+        <section
+          class="dashboard-card detail-card"
+          aria-labelledby="titulo-familias"
+        >
+          <header class="card-heading">
+            <h2 id="titulo-familias">Perfil familiar</h2>
+            <p>
+              CUD y obra social informados por la persona titular o sus
+              integrantes.
+            </p>
+          </header>
+          <dl class="family-grid">
+            <div
+              v-for="metrica in metricasFamiliares"
+              :key="metrica.label"
+              class="family-metric"
+            >
+              <dt>{{ metrica.label }}</dt>
+              <dd>
+                {{ metrica.valor }}
+                <span class="family-detail">{{ metrica.detalle }}</span>
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </template>
     </div>
   </q-page>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useQuasar } from 'quasar';
+import type { ApexOptions } from 'apexcharts';
 import { useGisStore } from 'src/stores/gisStore';
-import { ApexOptions } from 'apexcharts';
+import type { Marcador } from 'src/stores/gisStore';
 
+const $q = useQuasar();
 const gisStore = useGisStore();
-
-// --- Filtro de año ---
-const selectedYear = ref<number | null>(null);
-
-const availableYears = computed(() => {
-  const years = new Set<number>();
-  gisStore.marcadores.forEach(m => {
-    if (m.fechaCreacion) {
-      years.add(new Date(m.fechaCreacion).getFullYear());
-    }
-  });
-  return Array.from(years).sort((a, b) => b - a);
+const carga = new AbortController();
+const estiloPagina = (offset: number) => ({
+  '--dashboard-offset': offset + 'px',
 });
+const cargando = ref(gisStore.anioMarcadores !== null);
+const errorDeCarga = ref(false);
+const anioSeleccionado = ref<number | null>(null);
+const comparar = ref(false);
+const verTodosPorMes = ref(false);
+const detalleVulnerabilidad = ref(false);
+const detalleBarrios = ref(false);
+const detalleProgramas = ref(false);
+const verTodosLosBarrios = ref(false);
+const numero = new Intl.NumberFormat('es-AR');
+const decimal = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
+const porcentaje = new Intl.NumberFormat('es-AR', { style: 'percent' });
+const fechaLocal = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Argentina/Buenos_Aires',
+  year: 'numeric',
+  month: 'numeric',
+});
+const meses = [
+  'Ene',
+  'Feb',
+  'Mar',
+  'Abr',
+  'May',
+  'Jun',
+  'Jul',
+  'Ago',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dic',
+];
 
-const yearOptions = computed(() => [
-  { label: 'Todos los años', value: null },
-  ...availableYears.value.map(y => ({ label: String(y), value: y }))
+const niveles = [
+  { label: 'Alta', icono: '/marker-icon.png', color: '#e5483b' },
+  { label: 'Media', icono: '/marker-icon-2.png', color: '#8268c4' },
+  { label: 'Baja', icono: '/marker-icon-3.png', color: '#36a36a' },
+  { label: 'Específica', icono: '/marker-icon-4.png', color: '#dda522' },
+  { label: 'Sin clasificar', icono: '', color: '#8295ad' },
+];
+
+const barriosCanonicos = new Map<string, string>([
+  ['san martin a', 'San Martín A'],
+  ['san martin b', 'San Martín B'],
+  ['kenedy', 'Kenedy'],
+  ['kennedy', 'Kenedy'],
+  ['los pinos', 'Los Pinos'],
+  ['pinos', 'Los Pinos'],
+  ['belgrano', 'Belgrano'],
+  ['barrio norte', 'Barrio Norte'],
+  ['norte', 'Barrio Norte'],
+  ['barrio centro', 'Barrio Centro'],
+  ['centro', 'Barrio Centro'],
+  ['quintanilla', 'Quintanilla'],
+  ['zona rural', 'Zona Rural'],
+  ['rural', 'Zona Rural'],
+  ['otro', 'Otro'],
 ]);
 
-const filteredMarcadores = computed(() => {
-  if (selectedYear.value === null) return gisStore.marcadores;
-  return gisStore.marcadores.filter(m => {
-    if (!m.fechaCreacion) return false;
-    return new Date(m.fechaCreacion).getFullYear() === selectedYear.value;
-  });
-});
-
-// --- Métricas principales ---
-const totalInformes = computed(() => filteredMarcadores.value.length);
-
-const totalIntegrantes = computed(() =>
-  filteredMarcadores.value.reduce((acc, m) => acc + (m.integrantes?.length || 0), 0)
+const marcadores = computed(() =>
+  gisStore.anioMarcadores === null ? gisStore.marcadores : []
 );
 
-const totalProgramas = computed(() =>
-  filteredMarcadores.value.reduce((acc, m) => acc + (m.programas?.length || 0), 0)
-);
-
-const barriosActivos = computed(() => {
-  const barrios = new Set<string>();
-  filteredMarcadores.value.forEach(m => { if (m.barrio) barrios.add(m.barrio); });
-  return barrios.size;
-});
-
-const promedioIntegrantes = computed(() => {
-  if (filteredMarcadores.value.length === 0) return '0.0';
-  return (totalIntegrantes.value / filteredMarcadores.value.length).toFixed(1);
-});
-
-const familiasConCUD = computed(() => {
-  if (filteredMarcadores.value.length === 0) return 0;
-  const conCUD = filteredMarcadores.value.filter(m =>
-    m.integrantes?.some(i => i.salud?.some(s => s.cud))
-  ).length;
-  return Math.round((conCUD / filteredMarcadores.value.length) * 100);
-});
-
-const familiasConObraSocial = computed(() => {
-  if (filteredMarcadores.value.length === 0) return 0;
-  const conOS = filteredMarcadores.value.filter(m =>
-    m.integrantes?.some(i => i.salud?.some(s => s.obra_social))
-  ).length;
-  return Math.round((conOS / filteredMarcadores.value.length) * 100);
-});
-
-const barrioMasRepresentado = computed(() => {
-  const barrios = filteredMarcadores.value.reduce((acc, m) => {
-    if (m.barrio) acc[m.barrio] = (acc[m.barrio] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
-  if (Object.keys(barrios).length === 0) return 'N/A';
-  return Object.keys(barrios).reduce((a, b) => (barrios[a] > barrios[b] ? a : b));
-});
-
-// --- Vulnerabilidad ---
-const vulnerabilidadCounts = computed(() => {
-  if (filteredMarcadores.value.length === 0) {
-    return { 'Alta': 0, 'Media': 0, 'Baja': 0, 'Específica': 0 };
-  }
-  const counts: Record<string, number> = {};
-  filteredMarcadores.value.forEach(m => {
-    let vulnerabilidad = 'Sin clasificar';
-    if (m.icono?.includes('/marker-icon.png')) vulnerabilidad = 'Alta';
-    else if (m.icono?.includes('/marker-icon-2.png')) vulnerabilidad = 'Media';
-    else if (m.icono?.includes('/marker-icon-3.png')) vulnerabilidad = 'Baja';
-    else if (m.icono?.includes('/marker-icon-4.png')) vulnerabilidad = 'Específica';
-    counts[vulnerabilidad] = (counts[vulnerabilidad] || 0) + 1;
-  });
-  return Object.keys(counts).length ? counts : { 'Sin clasificar': filteredMarcadores.value.length || 1 };
-});
-
-const chartOptionsVulnerabilidad = shallowRef<ApexOptions>({
-  chart: {
-    id: 'distribucion-vulnerabilidad',
-    type: 'donut',
-    fontFamily: 'Roboto, sans-serif',
-    animations: { enabled: false },
-    redrawOnParentResize: true,
-    redrawOnWindowResize: true,
-  },
-  colors: ['#1976D2', '#26A69A', '#F2C037', '#31CCEC', '#9C27B0'],
-  labels: [],
-  plotOptions: {
-    pie: {
-      donut: {
-        size: '65%',
-        labels: {
-          show: true,
-          total: { show: true, label: 'Total', fontSize: '16px', fontWeight: 'bold' }
-        }
-      }
+const informesPorAnio = computed(() => {
+  const registros = new Map<
+    number,
+    { informes: Marcador[]; meses: number[] }
+  >();
+  for (const marcador of marcadores.value) {
+    if (!marcador.fechaCreacion) continue;
+    const soloFecha = /^\d{4}-\d{2}-\d{2}$/.test(marcador.fechaCreacion);
+    const fecha = new Date(
+      soloFecha ? marcador.fechaCreacion + 'T12:00:00Z' : marcador.fechaCreacion
+    );
+    if (!Number.isFinite(fecha.getTime())) continue;
+    const partes = fechaLocal.formatToParts(fecha);
+    const anio = Number(partes.find(({ type }) => type === 'year')?.value);
+    const mes = Number(partes.find(({ type }) => type === 'month')?.value) - 1;
+    let periodo = registros.get(anio);
+    if (!periodo) {
+      periodo = { informes: [], meses: meses.map(() => 0) };
+      registros.set(anio, periodo);
     }
-  },
-  dataLabels: {
-    enabled: true,
-    formatter: (val: number) => Math.round(val) + '%',
-    style: { fontSize: '12px', fontWeight: 'bold' }
-  },
-  legend: { position: 'bottom', fontSize: '12px' },
-  tooltip: { theme: 'light', y: { formatter: (val: number) => val + ' casos' } }
+    periodo.informes.push(marcador);
+    periodo.meses[mes]++;
+  }
+  return registros;
 });
 
-watch(
-  () => Object.keys(vulnerabilidadCounts.value),
-  (labels) => { chartOptionsVulnerabilidad.value.labels = labels.length > 0 ? labels : ['Alto', 'Medio', 'Bajo']; },
-  { immediate: true }
+const aniosDisponibles = computed(() =>
+  Array.from(informesPorAnio.value.keys()).sort((a, b) => b - a)
+);
+const aniosDelGrafico = computed(() => [...aniosDisponibles.value].reverse());
+const mesesConInformes = computed(() =>
+  aniosDelGrafico.value.flatMap((anio) =>
+    (informesPorAnio.value.get(anio)?.meses ?? [])
+      .map((cantidad, mes) => ({ label: meses[mes] + ' ' + anio, cantidad }))
+      .filter(({ cantidad }) => cantidad > 0)
+  )
+);
+const sinFecha = computed(() =>
+  anioSeleccionado.value === null
+    ? marcadores.value.length -
+      aniosDisponibles.value.reduce(
+        (total, anio) =>
+          total + (informesPorAnio.value.get(anio)?.informes.length ?? 0),
+        0
+      )
+    : 0
 );
 
-const seriesVulnerabilidad = computed(() => {
-  const values = Object.values(vulnerabilidadCounts.value);
-  if (values.some(v => v > 0)) return values;
-  const count = values.length;
-  return count > 0 ? Array(count).fill(1) : [1];
+const informesDelPeriodo = computed(() =>
+  anioSeleccionado.value === null
+    ? marcadores.value
+    : informesPorAnio.value.get(anioSeleccionado.value)?.informes ?? []
+);
+const anioAnterior = computed(() => {
+  if (anioSeleccionado.value === null) return null;
+  const anterior = anioSeleccionado.value - 1;
+  return informesPorAnio.value.has(anterior) ? anterior : null;
+});
+const comparacionActiva = computed(
+  () => comparar.value && anioAnterior.value !== null
+);
+
+function sumarCategoria(categorias: Map<string, number>, label: string) {
+  categorias.set(label, (categorias.get(label) ?? 0) + 1);
+}
+
+function ordenarCategorias(categorias: Map<string, number>) {
+  return Array.from(categorias, ([label, cantidad]) => ({
+    label,
+    cantidad,
+  })).sort(
+    (a, b) => b.cantidad - a.cantidad || a.label.localeCompare(b.label, 'es-AR')
+  );
+}
+
+const resumen = computed(() => {
+  const barrios = new Map<string, number>();
+  const barriosRegistrados = new Map<string, string>();
+  const programas = new Map<string, number>();
+  const vulnerabilidad = new Map<string, number>();
+  let integrantes = 0;
+  let activos = 0;
+  let sinBarrio = 0;
+  let conCud = 0;
+  let conObraSocial = 0;
+
+  for (const informe of informesDelPeriodo.value) {
+    const barrio = informe.barrio?.trim().replace(/\s+/g, ' ');
+    if (barrio) {
+      const clave = barrio
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      const label =
+        barriosCanonicos.get(clave) ?? barriosRegistrados.get(clave) ?? barrio;
+      barriosRegistrados.set(clave, label);
+      sumarCategoria(barrios, label);
+    } else {
+      sinBarrio++;
+    }
+
+    for (const programa of informe.programas ?? []) {
+      if (programa.estado !== 'activo') continue;
+      sumarCategoria(
+        programas,
+        programa.tipo?.trim().toLocaleLowerCase('es-AR') || 'Sin tipo'
+      );
+      activos++;
+    }
+
+    const icono = informe.icono?.split(/[?#]/)[0];
+    const nivel = niveles.find(
+      (item) => item.icono && icono?.endsWith(item.icono)
+    );
+    sumarCategoria(vulnerabilidad, nivel?.label ?? 'Sin clasificar');
+
+    integrantes += informe.integrantes?.length ?? 0;
+    const salud = [
+      ...(informe.salud ?? []),
+      ...(informe.integrantes ?? []).flatMap(
+        (integrante) => integrante.salud ?? []
+      ),
+    ];
+    if (salud.some((dato) => dato.cud)) conCud++;
+    if (salud.some((dato) => dato.obra_social)) conObraSocial++;
+  }
+
+  return {
+    informes: informesDelPeriodo.value.length,
+    integrantes,
+    activos,
+    sinBarrio,
+    conCud,
+    conObraSocial,
+    barrios: ordenarCategorias(barrios),
+    programas: ordenarCategorias(programas),
+    vulnerabilidad,
+  };
 });
 
-// --- Programas por tipo ---
-const programasPorTipo = computed(() => {
-  const tipos = ['CONTRAPRESTACIÓN', 'PROGRAMAS ALIMENTARIOS', 'SUBSIDIO ECONÓMICO', 'ALQUILER', 'OTRAS AYUDAS'];
-  return tipos.map(tipo => ({
-    tipo,
-    count: filteredMarcadores.value.reduce((acc, m) =>
-      acc + (m.programas?.filter(p => p.tipo === tipo)?.length || 0), 0)
+const metricas = computed(() => [
+  {
+    label: 'Informes registrados',
+    valor: resumen.value.informes,
+    icono: 'description',
+    color: 'metric-blue',
+  },
+  {
+    label: 'Integrantes registrados',
+    valor: resumen.value.integrantes,
+    icono: 'groups',
+    color: 'metric-teal',
+  },
+  {
+    label: 'Programas activos',
+    valor: resumen.value.activos,
+    icono: 'assignment',
+    color: 'metric-purple',
+  },
+  {
+    label: 'Barrios con informes',
+    valor: resumen.value.barrios.length,
+    icono: 'place',
+    color: 'metric-amber',
+  },
+]);
+
+const distribucion = computed(() =>
+  niveles.map((nivel) => ({
+    ...nivel,
+    cantidad: resumen.value.vulnerabilidad.get(nivel.label) ?? 0,
+  }))
+);
+const nivelesConInformes = computed(() =>
+  distribucion.value.filter((nivel) => nivel.cantidad > 0)
+);
+
+const barriosVisibles = computed(() =>
+  verTodosLosBarrios.value
+    ? resumen.value.barrios
+    : resumen.value.barrios.slice(0, 5)
+);
+
+const metricasFamiliares = computed(() => {
+  const { informes, integrantes, conCud, conObraSocial, barrios } =
+    resumen.value;
+  const barrioPrincipal = barrios[0];
+  return [
+    {
+      label: 'Integrantes por informe',
+      valor: decimal.format(integrantes / informes),
+      detalle: 'Promedio',
+    },
+    {
+      label: 'Familias con CUD',
+      valor: porcentaje.format(conCud / informes),
+      detalle:
+        numero.format(conCud) + ' de ' + numero.format(informes) + ' informes',
+    },
+    {
+      label: 'Familias con obra social',
+      valor: porcentaje.format(conObraSocial / informes),
+      detalle:
+        numero.format(conObraSocial) +
+        ' de ' +
+        numero.format(informes) +
+        ' informes',
+    },
+    {
+      label: 'Barrio más representado',
+      valor: barrioPrincipal?.label ?? 'Sin datos',
+      detalle: barrioPrincipal
+        ? numero.format(barrioPrincipal.cantidad) +
+          (barrioPrincipal.cantidad === 1 ? ' informe' : ' informes') +
+          (barrios[1]?.cantidad === barrioPrincipal.cantidad ? ' · Empate' : '')
+        : '',
+    },
+  ];
+});
+
+const porcentajeBarra = (cantidad: number, maximo: number) =>
+  (cantidad / maximo) * 100 + '%';
+
+const seriesInformes = computed(() => {
+  if (anioSeleccionado.value === null) {
+    if (!aniosDelGrafico.value.length) return [];
+    return [
+      {
+        name: 'Informes',
+        data: verTodosPorMes.value
+          ? mesesConInformes.value.map(({ cantidad }) => cantidad)
+          : aniosDelGrafico.value.map(
+              (anio) => informesPorAnio.value.get(anio)?.informes.length ?? 0
+            ),
+      },
+    ];
+  }
+
+  const anios =
+    comparacionActiva.value && anioAnterior.value !== null
+      ? [anioSeleccionado.value, anioAnterior.value]
+      : [anioSeleccionado.value];
+
+  return anios.map((anio) => ({
+    name: String(anio),
+    data: informesPorAnio.value.get(anio)?.meses ?? [],
   }));
 });
 
-const chartOptionsProgramas = computed<ApexOptions>(() => ({
-  chart: { id: 'programas-por-tipo', type: 'bar', toolbar: { show: false } },
-  plotOptions: { bar: { horizontal: true, borderRadius: 6 } },
-  dataLabels: { enabled: true },
-  xaxis: { categories: programasPorTipo.value.map(p => p.tipo) },
-  colors: ['#26A69A'],
-}));
+const temaGrafico = computed(() => ($q.dark.isActive ? 'dark' : 'light'));
 
-const seriesProgramas = computed(() => [
-  { name: 'Cantidad', data: programasPorTipo.value.map(p => p.count) }
-]);
+function estiloGrafico(id: string): ApexOptions['chart'] {
+  return {
+    id,
+    background: 'transparent',
+    toolbar: { show: false },
+    animations: { enabled: false },
+    fontFamily: 'inherit',
+    foreColor: $q.dark.isActive ? '#a9b4c4' : '#52657c',
+  };
+}
 
-// --- Informes por mes ---
-const getMonthYear = (dateString: string) => {
-  const d = new Date(dateString);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
-
-const getMonthName = (monthYear: string) => {
-  const [year, month] = monthYear.split('-');
-  return new Date(parseInt(year), parseInt(month) - 1).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' });
-};
-
-const informesPorMes = computed(() => {
-  const data: Record<string, number> = {};
-
-  if (filteredMarcadores.value.length === 0) {
-    const base = selectedYear.value ?? new Date().getFullYear();
-    for (let i = 0; i < 12; i++) {
-      const d = new Date(base, i, 1);
-      data[getMonthYear(d.toISOString())] = 0;
-    }
-  } else {
-    filteredMarcadores.value.forEach(m => {
-      if (m.fechaCreacion) {
-        const key = getMonthYear(m.fechaCreacion);
-        data[key] = (data[key] || 0) + 1;
-      }
-    });
-
-    // Si hay año seleccionado, completar los 12 meses
-    if (selectedYear.value !== null) {
-      for (let i = 0; i < 12; i++) {
-        const key = `${selectedYear.value}-${String(i + 1).padStart(2, '0')}`;
-        if (!(key in data)) data[key] = 0;
-      }
-    }
-  }
-
-  return Object.keys(data).sort().map(k => ({ x: getMonthName(k), y: data[k] }));
-});
-
-const chartOptionsInformes = computed<ApexOptions>(() => ({
-  chart: { id: 'informes-por-mes', type: 'bar', toolbar: { show: false }, fontFamily: 'Roboto, sans-serif' },
-  plotOptions: { bar: { borderRadius: 8, columnWidth: '60%' } },
+const opcionesGrafico = computed<ApexOptions>(() => ({
+  chart: estiloGrafico('dashboard-informes'),
+  colors: $q.dark.isActive ? ['#66a9ff', '#53cab8'] : ['#2369ce', '#168878'],
+  plotOptions: {
+    bar: {
+      borderRadius: 4,
+      columnWidth: '52%',
+      borderRadiusApplication: 'end',
+    },
+  },
   dataLabels: { enabled: false },
-  colors: ['#1976D2'],
-  fill: {
-    type: 'gradient',
-    gradient: {
-      shade: 'light',
-      type: 'vertical',
-      shadeIntensity: 0.3,
-      gradientToColors: ['#26A69A'],
-      inverseColors: false,
-      opacityFrom: 0.8,
-      opacityTo: 0.6,
-    }
+  grid: {
+    borderColor: $q.dark.isActive ? '#344053' : '#e4ebf4',
+    strokeDashArray: 4,
+  },
+  legend: {
+    show: comparacionActiva.value,
+    position: 'top',
+    horizontalAlign: 'left',
   },
   xaxis: {
-    categories: informesPorMes.value.map(d => d.x),
-    title: { text: 'Meses', style: { fontWeight: 'bold' } },
-    labels: { style: { colors: '#666' } }
+    categories:
+      anioSeleccionado.value !== null
+        ? meses
+        : verTodosPorMes.value
+        ? mesesConInformes.value.map(({ label }) => label)
+        : aniosDelGrafico.value.map(String),
+    labels: { hideOverlappingLabels: true, rotate: 0 },
+    axisBorder: { show: false },
+    axisTicks: { show: false },
   },
-  yaxis: {
-    title: { text: 'Cantidad de Informes', style: { fontWeight: 'bold' } },
-    labels: { style: { colors: '#666' } }
+  yaxis: { min: 0, forceNiceScale: true, decimalsInFloat: 0 },
+  tooltip: {
+    shared: true,
+    intersect: false,
+    theme: temaGrafico.value,
   },
-  grid: { borderColor: '#e7e7e7', strokeDashArray: 4 },
-  tooltip: { theme: 'light' },
 }));
 
-const seriesInformes = computed(() => [
-  { name: 'Informes', data: informesPorMes.value.map(d => d.y) }
-]);
+function opcionesDistribucion(
+  id: string,
+  labels: string[],
+  colors: string[]
+): ApexOptions {
+  return {
+    chart: estiloGrafico(id),
+    labels,
+    colors,
+    stroke: { width: 0 },
+    dataLabels: { enabled: false },
+    legend: { position: 'bottom', fontSize: '12px' },
+    plotOptions: { pie: { donut: { size: '68%' } } },
+    tooltip: {
+      theme: temaGrafico.value,
+      y: {
+        formatter: (cantidad) =>
+          numero.format(cantidad) + (cantidad === 1 ? ' informe' : ' informes'),
+      },
+    },
+  };
+}
 
-// --- Barrios ---
-const barriosDelSistema = [
-  'San Martin A', 'San Martin B', 'Kenedy', 'Los Pinos', 'Belgrano',
-  'Barrio Norte', 'Barrio Centro', 'Quintanilla', 'Zona Rural', 'Otro'
-];
-
-const normalize = (s?: string) =>
-  (s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
-
-const barrioCanonicalMap: Record<string, string> = (() => {
-  const map: Record<string, string> = {};
-  barriosDelSistema.forEach(b => { map[normalize(b)] = b; });
-  map[normalize('Kennedy')] = 'Kenedy';
-  map[normalize('San Martín A')] = 'San Martin A';
-  map[normalize('San Martín B')] = 'San Martin B';
-  map[normalize('Centro')] = 'Barrio Centro';
-  map[normalize('Norte')] = 'Barrio Norte';
-  map[normalize('Pinos')] = 'Los Pinos';
-  map[normalize('Rural')] = 'Zona Rural';
-  return map;
-})();
-
-const marcadoresPorBarrio = computed(() => {
-  const counts: Record<string, number> = {};
-  barriosDelSistema.forEach(b => { counts[b] = 0; });
-
-  if (filteredMarcadores.value.length === 0) {
-    return { 'Sin datos': 1 };
-  }
-
-  filteredMarcadores.value.forEach(m => {
-    const canonical = barrioCanonicalMap[normalize(m.barrio)] || 'Otro';
-    counts[canonical] = (counts[canonical] || 0) + 1;
-  });
-
-  const withData = Object.fromEntries(Object.entries(counts).filter(([, v]) => v > 0));
-  return Object.keys(withData).length ? withData : { 'Sin datos': 1 };
-});
-
-const seriesBarrios = computed(() => {
-  const values = Object.values(marcadoresPorBarrio.value);
-  if (values.some(v => v > 0)) return values;
-  return values.length ? Array(values.length).fill(1) : [1];
-});
-
-const chartOptionsBarrios = shallowRef<ApexOptions>({
-  chart: {
-    id: 'marcadores-por-barrios',
-    type: 'donut',
-    fontFamily: 'Roboto, sans-serif',
-    animations: { enabled: false },
-    redrawOnParentResize: true,
-    redrawOnWindowResize: true,
-  },
-  colors: ['#1976D2', '#26A69A', '#F2C037', '#31CCEC', '#21BA45', '#9C27B0', '#FF5722', '#795548', '#607D8B', '#E91E63'],
-  labels: [],
-  plotOptions: {
-    pie: {
-      donut: {
-        size: '65%',
-        labels: {
-          show: true,
-          total: { show: true, label: 'Total', fontSize: '16px', fontWeight: 'bold', color: '#1976D2' }
-        }
-      }
-    }
-  },
-  dataLabels: {
-    enabled: true,
-    formatter: (val: number) => Math.round(val) + '%',
-    style: { fontSize: '12px', fontWeight: 'bold' }
-  },
-  legend: { position: 'bottom', fontSize: '12px', fontWeight: '500' },
-  tooltip: { theme: 'light', y: { formatter: (val: number) => val + ' marcadores' } }
-});
-
-watch(
-  () => Object.keys(marcadoresPorBarrio.value),
-  (labels) => { chartOptionsBarrios.value.labels = labels.length > 0 ? labels : ['Sin datos']; },
-  { immediate: true }
+const graficoVulnerabilidad = computed(() =>
+  opcionesDistribucion(
+    'dashboard-vulnerabilidad',
+    nivelesConInformes.value.map(({ label }) => label),
+    nivelesConInformes.value.map(({ color }) => color)
+  )
 );
 
+const graficoBarrios = computed(() =>
+  opcionesDistribucion(
+    'dashboard-barrios',
+    resumen.value.barrios.map(({ label }) => label),
+    [
+      '#2369ce',
+      '#168878',
+      '#8268c4',
+      '#dda522',
+      '#df6351',
+      '#4b8ca6',
+      '#9c597f',
+      '#8295ad',
+    ]
+  )
+);
+
+const seriesProgramas = computed(() => [
+  {
+    name: 'Programas activos',
+    data: resumen.value.programas.map(({ label, cantidad }) => ({
+      x: label.charAt(0).toUpperCase() + label.slice(1),
+      y: cantidad,
+    })),
+  },
+]);
+
+const graficoProgramas = computed<ApexOptions>(() => ({
+  chart: estiloGrafico('dashboard-programas'),
+  colors: [$q.dark.isActive ? '#53cab8' : '#168878'],
+  plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: '60%' } },
+  grid: {
+    borderColor: $q.dark.isActive ? '#344053' : '#e4ebf4',
+    strokeDashArray: 4,
+  },
+  dataLabels: { enabled: false },
+  xaxis: { min: 0, decimalsInFloat: 0 },
+  yaxis: { labels: { maxWidth: 155 } },
+  tooltip: { theme: temaGrafico.value },
+}));
+
+async function cargarDashboard() {
+  cargando.value = true;
+  errorDeCarga.value = false;
+  await gisStore.cargarMarcadores(null, carga.signal);
+  if (carga.signal.aborted) return;
+  errorDeCarga.value = gisStore.anioMarcadores !== null;
+  cargando.value = false;
+}
+
 onMounted(() => {
-  if (gisStore.marcadores.length === 0) {
-    gisStore.cargarMarcadoresDesdeAPI();
-  }
-
-  const pageContainer = document.querySelector('.q-page-container') as HTMLElement;
-  const layout = document.querySelector('.q-layout') as HTMLElement;
-  const page = document.querySelector('.q-page') as HTMLElement;
-
-  if (pageContainer) {
-    pageContainer.style.setProperty('overflow-y', 'auto', 'important');
-    pageContainer.style.setProperty('height', '100vh', 'important');
-  }
-  if (layout) layout.style.setProperty('overflow', 'auto', 'important');
-  if (page) {
-    page.style.setProperty('overflow-y', 'auto', 'important');
-    page.style.setProperty('height', 'auto', 'important');
-  }
+  if (gisStore.anioMarcadores !== null) void cargarDashboard();
 });
+onBeforeUnmount(() => carga.abort());
 </script>
 
 <style scoped>
 .dashboard-page {
-  background: #f5f7fa;
-  min-height: 100vh;
-  overflow-y: auto;
-  height: auto;
-  position: relative;
-  padding-bottom: 2rem;
-}
-
-:deep(.q-page-container) {
+  height: calc(100vh - var(--dashboard-offset)) !important;
+  height: calc(100dvh - var(--dashboard-offset)) !important;
+  min-height: 0 !important;
   overflow-y: auto !important;
-  height: 100vh !important;
-}
-
-.dashboard-scrollable {
-  overflow-y: auto !important;
-  height: 100vh !important;
-  max-height: 100vh !important;
-}
-
-:deep(.q-page.dashboard-scrollable) {
-  overflow-y: auto !important;
-  height: auto !important;
-  min-height: 100vh !important;
-}
-
-.dashboard-header {
-  padding: 1.5rem 2rem;
-  margin: -1rem -1rem 0 -1rem;
-  position: relative;
-  z-index: 1;
+  background: var(--app-page);
+  color: var(--app-text);
 }
 
 .dashboard-content {
-  margin-top: -1rem;
-  background: #f5f7fa;
-  border-radius: 20px 20px 0 0;
-  padding-bottom: 2rem;
-  overflow: visible;
-  position: relative;
-  z-index: 2;
+  display: grid;
+  gap: 20px;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: clamp(14px, 2.4vw, 34px);
 }
 
-/* Tarjetas de métricas */
-.metric-card {
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 22px;
+  padding: clamp(20px, 3vw, 38px);
   border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  border: none;
-  overflow: visible;
+  background: radial-gradient(ellipse at 88% 125%, #235ea0 0%, transparent 63%),
+    #142d50;
+  color: #fff;
+}
+
+.dashboard-section {
+  margin: 0 0 7px;
+  color: #b9d8ff;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.dashboard-header h1 {
+  margin: 0;
+  font-size: clamp(1.7rem, 3.15vw, 2.6rem);
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.dashboard-description {
+  margin: 10px 0 0;
+  color: #d4e5fa;
+  font-size: 0.93rem;
+}
+
+.year-filter {
+  display: grid;
+  gap: 5px;
+  min-width: 184px;
+  color: #e7f1ff;
+  font-size: 0.79rem;
+  font-weight: 600;
+}
+
+.year-control {
   position: relative;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
-.metric-card-barrios {
-  background: linear-gradient(135deg, #7B1FA2, #9C27B0) !important;
+.year-control .q-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: #bfdaff;
+  font-size: 16px;
 }
 
-.metric-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+.year-control .year-arrow {
+  right: 12px;
+  left: auto;
 }
 
-.metric-value {
-  font-size: 2.5rem;
-  font-weight: bold;
-  line-height: 1;
-  margin-bottom: 0.5rem;
-}
-
-.metric-label {
+.year-control select {
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 34px 0 37px;
+  border: 1px solid #8cb4e57a;
+  border-radius: 9px;
+  background: #ffffff14;
+  color: #fff;
+  font: inherit;
   font-size: 0.9rem;
-  opacity: 0.9;
-  font-weight: 500;
+  cursor: pointer;
+}
+
+.year-control select:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.year-control option {
+  background: var(--app-surface);
+  color: var(--app-text);
+}
+
+.summary-grid,
+.primary-grid,
+.secondary-grid {
+  display: grid;
+  gap: 20px;
+}
+
+.summary-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.primary-grid {
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+}
+.secondary-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dashboard-card {
+  min-width: 0;
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+  background: var(--app-surface);
+  box-shadow: var(--app-shadow);
+}
+
+.metric-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 16px 18px;
 }
 
 .metric-icon {
-  opacity: 0.3;
-  font-size: 3rem;
+  display: grid;
+  place-items: center;
+  grid-row: span 2;
+  grid-column: 2;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--app-head);
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
-/* Tarjetas de gráficos */
-.chart-card {
-  border-radius: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  border: none;
-  overflow: visible;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+.metric-blue {
+  color: #266ed1;
+}
+.metric-teal {
+  color: #087e72;
+}
+.metric-purple {
+  color: #7254bc;
+}
+.metric-amber {
+  color: #925b13;
 }
 
-.chart-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+:global(body.body--dark) .metric-blue {
+  color: #8bbcff;
+}
+:global(body.body--dark) .metric-teal {
+  color: #64d0bd;
+}
+:global(body.body--dark) .metric-purple {
+  color: #c3aeff;
+}
+:global(body.body--dark) .metric-amber {
+  color: #f1b86b;
 }
 
-.chart-header {
-  margin-bottom: 1rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid #e0e0e0;
+.metric-label {
+  grid-row: 1;
+  color: var(--app-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
 }
 
-.chart-title {
-  font-size: 1.2rem;
-  font-weight: bold;
-  color: #333;
-  margin-bottom: 0.25rem;
+.metric-value {
+  font-size: clamp(1.55rem, 3vw, 2rem);
+  font-weight: 700;
+  line-height: 1.14;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
-.chart-subtitle {
-  font-size: 0.9rem;
-  color: #666;
+.detail-card {
+  padding: clamp(14px, 2vw, 22px);
 }
 
-/* Métricas clave */
-.metric-item {
-  text-align: center;
-  padding: 1.5rem 1rem;
-  background: rgba(255, 255, 255, 0.8);
-  border-radius: 12px;
-  border: 1px solid #e0e0e0;
-  transition: all 0.3s ease;
+.card-heading h2,
+.dashboard-state h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  line-height: 1.28;
+  font-weight: 700;
 }
 
-.metric-item:hover {
-  background: rgba(255, 255, 255, 1);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+.card-heading p,
+.chart-note,
+.panel-empty,
+.dashboard-state p {
+  margin: 5px 0 0;
+  color: var(--app-muted);
+  font-size: 0.86rem;
 }
 
-.metric-item-label {
-  font-size: 0.875rem;
-  color: #666;
-  margin-bottom: 0.5rem;
-  font-weight: 500;
+.chart-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px 16px;
+  flex-wrap: wrap;
 }
 
-.metric-item-value {
-  font-size: 1.8rem;
-  font-weight: bold;
-  color: #1976D2;
+.chart-heading .q-toggle {
+  font-size: 0.82rem;
+}
+.chart-heading .q-btn {
+  color: var(--app-text);
+  font-size: 0.79rem;
+}
+.chart-container {
+  margin-top: 9px;
+}
+.chart-note {
+  margin-top: 10px;
 }
 
-.text-ellipsis {
+.distribution-bar {
+  display: flex;
+  height: 11px;
+  margin: 23px 0 13px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 1.2rem;
+  border-radius: 6px;
+  background: var(--app-head);
 }
 
-/* Selector de año */
-.year-filter-select :deep(.q-field__label) {
-  color: rgba(255, 255, 255, 0.7) !important;
+.distribution-bar span {
+  flex-basis: 0;
+  min-width: 0;
 }
 
-.year-filter-select :deep(.q-field__native),
-.year-filter-select :deep(.q-field__input) {
-  color: white !important;
+.distribution-list,
+.ranking-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 0.88rem;
 }
 
-/* Responsive */
-@media (max-width: 768px) {
+.distribution-list li {
+  display: grid;
+  grid-template-columns: 8px 1fr auto minmax(40px, auto);
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.distribution-list li:last-child {
+  border-bottom: 0;
+}
+
+.level-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.level-percent {
+  color: var(--app-muted);
+  text-align: right;
+}
+
+.ranking-list {
+  display: grid;
+  gap: 13px;
+  margin-top: 16px;
+}
+
+.ranking-list li > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 5px;
+}
+
+.ranking-list li span {
+  overflow-wrap: anywhere;
+}
+.ranking-programas li span::first-letter {
+  text-transform: uppercase;
+}
+
+.ranking-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--app-head);
+}
+
+.ranking-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #4787dc;
+}
+
+.ranking-programas .ranking-track span {
+  background: #248f80;
+}
+
+.panel-footer {
+  margin-top: 14px;
+}
+.panel-footer .q-btn {
+  color: var(--app-text);
+}
+.panel-empty {
+  margin-top: 20px;
+}
+
+.family-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+}
+
+.family-metric {
+  display: grid;
+  gap: 5px;
+  padding: 12px 15px;
+  border-radius: 9px;
+  background: var(--app-head);
+}
+
+.family-metric dt,
+.family-detail {
+  color: var(--app-muted);
+  font-size: 0.81rem;
+}
+
+.family-metric dd {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.family-detail {
+  display: block;
+  font-weight: 400;
+}
+
+.dashboard-state {
+  display: grid;
+  min-height: 220px;
+  padding: 22px;
+  justify-items: center;
+  place-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+@media (max-width: 960px) {
+  .primary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .family-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .dashboard-content,
+  .summary-grid,
+  .primary-grid,
+  .secondary-grid {
+    gap: 12px;
+  }
+
   .dashboard-header {
-    padding: 1rem;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
   }
 
-  .metric-value {
-    font-size: 2rem;
+  .metric-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 11px 13px;
   }
 
-  .chart-title {
-    font-size: 1rem;
+  .metric-icon {
+    grid-column: auto;
+    grid-row: auto;
+    width: 30px;
+    height: 30px;
+  }
+
+  .metric-label {
+    grid-row: 2;
+  }
+  .secondary-grid,
+  .family-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-/* Animaciones */
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-page :deep(.q-toggle__thumb) {
+    transition: none;
   }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.metric-card,
-.chart-card {
-  animation: fadeInUp 0.6s ease-out;
-}
-
-:deep(.apexcharts-tooltip) {
-  border-radius: 8px !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1) !important;
 }
 </style>
