@@ -1,7 +1,9 @@
 <template>
   <div class="historial-marcador">
     <!-- Botón para abrir el modal -->
-    <q-btn @click="abrirModal" label="Ver Historial del Marcador" color="primary" icon="history" class="q-ma-md" />
+    <q-btn flat round icon="history" aria-label="Historial del marcador" @click="abrirModal">
+      <q-tooltip>Historial del marcador</q-tooltip>
+    </q-btn>
 
     <!-- Modal del historial -->
     <q-dialog v-model="modalAbierto" persistent maximized>
@@ -394,6 +396,7 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import { useQuasar } from 'quasar';
 import axios from 'axios';
+import { API_URL } from 'src/utils/api';
 
 export default {
   name: 'HistorialMarcador',
@@ -524,7 +527,7 @@ export default {
 
       try {
         const response = await axios.get(
-          `http://179.43.127.133:3006/marcador/${props.idMarcador}/historial`
+          `${API_URL}/marcador/${props.idMarcador}/historial`
         );
 
         // Filtrar solo los registros de pre-actualización

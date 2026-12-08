@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import axios from 'axios';
+import { API_URL } from 'src/utils/api';
 
 export interface Programa {
   id: number;
@@ -103,6 +104,7 @@ export interface DiferenciaAnual {
 export const useGisStore = defineStore('gis', {
   state: () => ({
     marcadores: [] as Marcador[],
+    anioMarcadores: undefined as number | null | undefined,
     marcadorSeleccionado: null as Marcador | null,
     marcadorSeleccionadoProgramasCompletos: [] as Programa[], // ⬅️ nueva propiedad
     // Historial anual
@@ -112,30 +114,21 @@ export const useGisStore = defineStore('gis', {
   }),
 
   actions: {
-    async cargarMarcadoresDesdeAPI() {
+    async cargarMarcadores(anio: number | null, signal: AbortSignal) {
+      const endpoint = anio === null ? '/marcador' : `/marcador/por-anio/${anio}`;
       try {
-        const response = await axios.get('http://179.43.127.133:3006/marcador');
-        this.marcadores = response.data;
+        const response = await axios.get<Marcador[]>(`${API_URL}${endpoint}`, { signal });
+        if (signal.aborted) return;
+        this.$patch({ marcadores: response.data, anioMarcadores: anio });
       } catch (error) {
-        console.error('Error al cargar marcadores desde la API:', error);
-      }
-    },
-
-    async cargarMarcadoresPorAnio(anio: number) {
-      try {
-        const response = await axios.get(
-          `http://179.43.127.133:3006/marcador/por-anio/${anio}`
-        );
-        this.marcadores = response.data;
-      } catch (error) {
-        console.error('Error al cargar marcadores por año:', error);
+        if (!signal.aborted) console.error('Error al cargar marcadores:', error);
       }
     },
 
     async agregarMarcador(marcador: Omit<Marcador, 'id'>): Promise<Marcador> {
       try {
         const response = await axios.post(
-          'http://179.43.127.133:3006/marcador',
+          `${API_URL}/marcador`,
           marcador
         );
         const nuevoMarcador: Marcador = response.data;
@@ -155,7 +148,7 @@ export const useGisStore = defineStore('gis', {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { anio_dato, esDatoVivo, ...marcadorLimpio } = marcadorEditado;
         const response = await axios.put(
-          `http://179.43.127.133:3006/marcador/${marcadorEditado.id}`,
+          `${API_URL}/marcador/${marcadorEditado.id}`,
           {
             ...marcadorLimpio,
             programas: marcadorEditado.programas,
@@ -175,27 +168,28 @@ export const useGisStore = defineStore('gis', {
         this.marcadorSeleccionado = null;
       } catch (error) {
         console.error('Error al editar marcador:', error);
+        throw error;
       }
     },
 
     async eliminarMarcador(id: number) {
       try {
-        await axios.delete(`http://179.43.127.133:3006/marcador/${id}`);
+        await axios.delete(`${API_URL}/marcador/${id}`);
         this.marcadores = this.marcadores.filter((m) => m.id !== id);
         if (this.marcadorSeleccionado?.id === id) {
           this.marcadorSeleccionado = null;
         }
       } catch (error) {
         console.error('Error al eliminar marcador:', error);
+        throw error;
       }
     },
 
-    async seleccionarMarcador(id: number) {
+    async seleccionarMarcador(id: number, signal?: AbortSignal) {
       try {
-        const response = await axios.get(
-          `http://179.43.127.133:3006/marcador/${id}`
-        );
-        const marcadorCompleto: Marcador = response.data;
+        const response = await axios.get<Marcador>(`${API_URL}/marcador/${id}`, { signal });
+        if (signal?.aborted) return;
+        const marcadorCompleto = response.data;
 
         if (marcadorCompleto.programas) {
           this.marcadorSeleccionadoProgramasCompletos =
@@ -214,7 +208,7 @@ export const useGisStore = defineStore('gis', {
 
         this.marcadorSeleccionado = marcadorCompleto;
       } catch (error) {
-        console.error('Error al obtener el marcador completo:', error);
+        if (!signal?.aborted) console.error('Error al obtener el marcador completo:', error);
       }
     },
 
@@ -229,35 +223,39 @@ export const useGisStore = defineStore('gis', {
 
     cerrarInfo() {
       this.marcadorSeleccionado = null;
-this.aniosDisponibles = [];
+      this.aniosDisponibles = [];
       this.datosAnuales = null;
       this.comparacionAnual = null;
     },
 
     // ===== HISTORIAL ANUAL =====
 
-    async cargarAniosDisponibles(marcadorId: number) {
+    async cargarAniosDisponibles(marcadorId: number, signal?: AbortSignal): Promise<number[]> {
       try {
         const response = await axios.get(
-          `http://179.43.127.133:3006/marcador/${marcadorId}/anual/anios`
+          `${API_URL}/marcador/${marcadorId}/anual/anios`,
+          { signal }
         );
         this.aniosDisponibles = response.data;
         return response.data;
       } catch (error) {
+        if (signal?.aborted) return [];
         console.error('Error al cargar años disponibles:', error);
         this.aniosDisponibles = [];
         return [];
       }
     },
 
-    async cargarDatosAnuales(marcadorId: number, anio: number) {
+    async cargarDatosAnuales(marcadorId: number, anio: number, signal?: AbortSignal): Promise<DatosAnuales> {
       try {
         const response = await axios.get(
-          `http://179.43.127.133:3006/marcador/${marcadorId}/anual/${anio}`
+          `${API_URL}/marcador/${marcadorId}/anual/${anio}`,
+          { signal }
         );
         this.datosAnuales = response.data;
         return response.data;
       } catch (error) {
+        if (signal?.aborted) throw error;
         console.error('Error al cargar datos anuales:', error);
         this.datosAnuales = null;
         throw error;
@@ -267,7 +265,7 @@ this.aniosDisponibles = [];
     async cerrarAnioMarcador(marcadorId: number, anio: number) {
       try {
         const response = await axios.post(
-          `http://179.43.127.133:3006/marcador/${marcadorId}/anual/${anio}/cerrar`
+          `${API_URL}/marcador/${marcadorId}/anual/${anio}/cerrar`
         );
         return response.data;
       } catch (error) {
@@ -279,7 +277,7 @@ this.aniosDisponibles = [];
     async cerrarAnioMasivo(anio: number) {
       try {
         const response = await axios.post(
-          `http://179.43.127.133:3006/marcador/anual/${anio}/cerrar-masivo`
+          `${API_URL}/marcador/anual/${anio}/cerrar-masivo`
         );
         return response.data;
       } catch (error) {
@@ -291,11 +289,11 @@ this.aniosDisponibles = [];
     async actualizarAniosMarcador(marcadorId: number, anios: number[]) {
       try {
         // Siempre fetchea el marcador vivo para no sobreescribir con snapshot histórico
-        const liveRes = await axios.get(`http://localhost:3006/marcador/${marcadorId}`);
+        const liveRes = await axios.get(`${API_URL}/marcador/${marcadorId}`);
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { anio_dato, esDatoVivo, ...marcadorVivo } = liveRes.data as Marcador;
         const response = await axios.put(
-          `http://localhost:3006/marcador/${marcadorId}`,
+          `${API_URL}/marcador/${marcadorId}`,
           { ...marcadorVivo, anios }
         );
         const actualizado: Marcador = response.data;
@@ -315,7 +313,7 @@ this.aniosDisponibles = [];
 
     async cargarAniosActivosMarcador(marcadorId: number): Promise<number[]> {
       try {
-        const response = await axios.get(`http://localhost:3006/marcador/${marcadorId}`);
+        const response = await axios.get(`${API_URL}/marcador/${marcadorId}`);
         return response.data.anios || [];
       } catch {
         return [];
@@ -324,7 +322,7 @@ this.aniosDisponibles = [];
 
     async buscarMarcadorPorDni(dni: string): Promise<Marcador | null> {
       try {
-        const response = await axios.get('http://localhost:3006/marcador');
+        const response = await axios.get(`${API_URL}/marcador`);
         const todos: Marcador[] = response.data;
         const dniBuscado = String(dni || '').trim();
         return todos.find((m) => String(m.dni || '').trim() === dniBuscado) || null;
@@ -336,7 +334,7 @@ this.aniosDisponibles = [];
     async compararAnios(marcadorId: number, anio1: number, anio2: number) {
       try {
         const response = await axios.get(
-          `http://179.43.127.133:3006/marcador/${marcadorId}/anual/comparar?anio1=${anio1}&anio2=${anio2}`
+          `${API_URL}/marcador/${marcadorId}/anual/comparar?anio1=${anio1}&anio2=${anio2}`
         );
         this.comparacionAnual = response.data;
         return response.data;

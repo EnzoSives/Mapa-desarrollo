@@ -1,7 +1,7 @@
 <template>
   <div class="historial-anual">
     <!-- Botón para abrir el modal -->
-    <q-btn @click="abrirModal" flat round icon="calendar_month" color="deep-purple" size="md">
+    <q-btn @click="abrirModal" flat round icon="calendar_month" aria-label="Historial anual" color="deep-purple" size="md">
       <q-tooltip>Historial Anual</q-tooltip>
     </q-btn>
 

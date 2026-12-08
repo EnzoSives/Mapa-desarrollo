@@ -1,6 +1,6 @@
 <template>
   <q-page class="full-height no-scroll">
-    <div ref="mapContainer" class="mapa">
+    <div ref="mapContainer" class="mapa" :class="{ 'mapa--agregando': modoAgregar }">
 
     </div>
 
@@ -12,51 +12,19 @@
     </div>
 
     <div id="area-imprimir">
-      <q-card v-if="gisStore.marcadorSeleccionado" class="info-panel q-mx-auto" style="
-          min-width: 400px;
-          max-width: 500px;
-          border-radius: 12px;
-          max-height: 85vh;
-          overflow-y: auto;
-          display: flex;
-          flex-direction: column;
-        ">
-        <div style="
-            flex: 1;
-            overflow-y: auto;
-            scrollbar-width: none;
-            scrollbar-color: #888 #f0f0f0;
-          ">
-          <q-card-section class="q-pa-md relative-position">
-            <q-btn icon="close" flat round dense class="absolute-top-right q-ma-sm" style="z-index: 2"
-              @click="gisStore.cerrarInfo" />
-
-            <div class="row items-center no-wrap">
-              <q-avatar v-if="gisStore.marcadorSeleccionado.icono" size="44px" class="q-mr-md">
-                <img :src="gisStore.marcadorSeleccionado.icono" alt="Ícono" />
-              </q-avatar>
-              <div class="col">
-                <div class="text-h6 text-weight-medium">
-                  {{ gisStore.marcadorSeleccionado.nombre }}
-                  {{ gisStore.marcadorSeleccionado.apellido }}
-                </div>
-                <div class="text-caption text-grey">
-                  Creado:
-                  {{
-                    new Date(
-                      gisStore.marcadorSeleccionado.fechaCreacion
-                    ).toLocaleDateString()
-                  }}
-                </div>
-              </div>
-            </div>
-          </q-card-section>
-
+      <FichaMarcador v-if="gisStore.marcadorSeleccionado" class="info-panel"
+        :marcador="gisStore.marcadorSeleccionado"
+        :puede-editar="permisos.puedeEditar && gisStore.marcadorSeleccionado.esDatoVivo !== false"
+        :puede-eliminar="permisos.puedeEliminar && gisStore.marcadorSeleccionado.esDatoVivo !== false"
+        @cerrar="gisStore.cerrarInfo" @imprimir="generarPDF"
+        @editar="editarMarcadorSeleccionado" @eliminar="eliminarMarcadorSeleccionado">
+        <template #periodo>
           <!-- Selector de año en el panel de info -->
-          <q-card-section class="q-pa-sm q-pt-none">
+          <q-card-section class="info-panel-periodo">
             <div class="row items-center q-gutter-sm">
               <q-select v-model="anioInfoPanel" :options="aniosInfoPanel" option-label="label" option-value="value"
-                emit-value map-options dense outlined class="col" :loading="cargandoAnioInfo"
+                emit-value map-options dense outlined class="col" label="Año del informe"
+                :loading="cargandoAnioInfo" :disable="cargandoAnioInfo"
                 @update:model-value="cambiarAnioInfoPanel">
                 <template v-slot:prepend>
                   <q-icon name="calendar_month" size="xs" />
@@ -74,85 +42,26 @@
               <div class="text-caption text-grey q-mb-xs">Activo en los años:</div>
               <div class="row items-center q-gutter-xs">
                 <q-chip v-for="anio in marcadorAniosActivos" :key="anio" dense color="blue-1" text-color="blue-9"
-                  :removable="permisos.puedeEditar && gisStore.marcadorSeleccionado.esDatoVivo !== false && marcadorAniosActivos.length > 1"
+                  :removable="permisos.puedeEditar && gisStore.marcadorSeleccionado.esDatoVivo !== false && marcadorAniosActivos.length > 1 && !guardandoAnio"
                   @remove="removerAnioDelMarcador(anio)">
                   {{ anio }}
                 </q-chip>
-                <!-- Botón agregar año (disponible siempre, incluso en años cerrados) -->
-                <q-btn v-if="permisos.puedeEditar && aniosDisponiblesParaAgregar.length > 0" icon="add" round flat
-                  size="xs" color="primary" @click="mostrarDialogAnio = true">
-                  <q-tooltip>Agregar a otro año</q-tooltip>
-                </q-btn>
               </div>
-              <!-- Acceso rápido: renovar al año siguiente cuando el dato es histórico -->
-              <q-btn
-                v-if="permisos.puedeEditar && gisStore.marcadorSeleccionado.esDatoVivo === false && !marcadorAniosActivos.includes(anioSiguiente)"
-                flat dense no-caps size="sm" color="positive" icon="update" :label="`Renovar para ${anioSiguiente}`"
-                class="q-mt-xs" @click="renovarParaAnioSiguiente" />
-            </div>
-          </q-card-section>
-
-          <q-separator />
-
-          <q-card-section class="q-pa-md">
-            <div class="text-subtitle1 text-weight-medium q-mb-md flex items-center">
-              <q-icon name="person" class="q-mr-xs" />
-              Información Básica
-            </div>
-
-            <div class="row q-col-gutter-md q-mb-md">
-              <div class="col-6">
-                <div class="text-caption text-grey">Nombre</div>
-                <div class="text-body2">
-                  {{ gisStore.marcadorSeleccionado.nombre || 'N/A' }}
-                </div>
-              </div>
-              <div class="col-6">
-                <div class="text-caption text-grey">Apellido</div>
-                <div class="text-body2">
-                  {{ gisStore.marcadorSeleccionado.apellido || 'N/A' }}
-                </div>
-              </div>
-            </div>
-
-            <div class="q-mb-md">
-              <div class="text-caption text-grey">DNI</div>
-              <div class="text-body2">
-                {{ gisStore.marcadorSeleccionado.dni || 'N/A' }}
-              </div>
-            </div>
-
-            <div class="q-mb-md">
-              <div class="text-caption text-grey">Domicilio</div>
-              <div class="text-body2">
-                {{ gisStore.marcadorSeleccionado.direccion || 'N/A' }}
-              </div>
-            </div>
-
-            <div class="q-mb-md">
-              <div class="text-caption text-grey">Teléfono</div>
-              <div class="text-body2">
-                {{ gisStore.marcadorSeleccionado.telefono || 'N/A' }}
-              </div>
-            </div>
-
-            <div class="row q-col-gutter-md q-mb-md">
-              <div class="col-6">
-                <div class="text-caption text-grey">Barrio</div>
-                <div class="text-body2">
-                  {{ gisStore.marcadorSeleccionado.barrio || 'N/A' }}
-                </div>
-              </div>
-              <div class="col-6">
-                <div class="text-caption text-grey">Tiempo de Residencia</div>
-                <div class="text-body2">
-                  {{ gisStore.marcadorSeleccionado.tiempo_residencia || 'N/A' }}
-                </div>
+              <div v-if="permisos.puedeEditar" class="row items-center q-gutter-sm q-mt-xs">
+                <q-btn v-if="!marcadorAniosActivos.includes(anioActual)" unelevated no-caps
+                  color="primary" icon="event_available" :label="`Activar para ${anioActual}`"
+                  :loading="guardandoAnio && !mostrarDialogAnio" :disable="cargandoAniosMarcador"
+                  @click="activarMarcadorEnAnio(anioActual)" />
+                <q-btn v-if="aniosDisponiblesParaAgregar.length" flat no-caps color="primary"
+                  icon="event" label="Agregar a otro año" :disable="cargandoAniosMarcador || guardandoAnio"
+                  @click="mostrarDialogAnio = true" />
               </div>
             </div>
           </q-card-section>
 
           <q-separator />
+
+        </template>
 
           <q-card-section v-if="gisStore.marcadorSeleccionado.estudios?.length" class="q-pa-md">
             <div class="text-subtitle1 text-weight-medium q-mb-md flex items-center">
@@ -394,33 +303,12 @@
               </div>
             </q-card-section>
           </div>
-        </div>
-
-        <div style="flex-shrink: 0">
-          <q-separator />
-          <q-card-actions class="q-pa-sm justify-end">
-            <q-btn flat round icon="print" @click="generarPDF" size="md">
-              <q-tooltip>Imprimir</q-tooltip>
-            </q-btn>
-
-            <HistorialMarcador :idMarcador="gisStore.marcadorSeleccionado.id"
-              :marcador="gisStore.marcadorSeleccionado" />
-
-            <HistorialAnual :idMarcador="gisStore.marcadorSeleccionado.id" :marcador="gisStore.marcadorSeleccionado" />
-
-            <q-btn flat v-if="permisos.puedeEditar && gisStore.marcadorSeleccionado.esDatoVivo !== false" label="Editar"
-              @click="editarMarcadorSeleccionado" color="orange-8" size="md" />
-
-            <q-btn flat v-if="permisos.puedeEliminar && gisStore.marcadorSeleccionado.esDatoVivo !== false"
-              label="Eliminar" @click="eliminarMarcadorSeleccionado" color="red" size="md" />
-
-            <q-badge v-if="gisStore.marcadorSeleccionado.esDatoVivo === false" color="orange" class="q-ml-sm">
-              <q-icon name="lock" size="xs" class="q-mr-xs" />
-              Datos históricos (solo lectura)
-            </q-badge>
-          </q-card-actions>
-        </div>
-      </q-card>
+        <template #acciones-adicionales>
+          <HistorialMarcador :idMarcador="gisStore.marcadorSeleccionado.id"
+            :marcador="gisStore.marcadorSeleccionado" />
+          <HistorialAnual :idMarcador="gisStore.marcadorSeleccionado.id" :marcador="gisStore.marcadorSeleccionado" />
+        </template>
+      </FichaMarcador>
     </div>
 
     <q-dialog v-model="mostrarModalHistorial">
@@ -476,140 +364,86 @@
     </q-dialog>
 
     <!-- Dialog para agregar año al marcador -->
-    <q-dialog v-model="mostrarDialogAnio">
-      <q-card style="min-width: 280px">
+    <q-dialog v-model="mostrarDialogAnio" :persistent="guardandoAnio" @hide="anioParaAgregar = null">
+      <q-card style="width: 410px; max-width: 100%">
         <q-card-section>
           <div class="text-h6">Agregar a otro año</div>
           <div class="text-caption text-grey">El marcador también aparecerá en el año seleccionado</div>
         </q-card-section>
         <q-card-section>
           <q-select v-model="anioParaAgregar" :options="aniosDisponiblesParaAgregar" option-label="label"
-            option-value="value" emit-value map-options label="Año" dense outlined />
+            option-value="value" emit-value map-options label="Año" dense outlined :disable="guardandoAnio" />
+          <q-banner v-if="avisoFichaArchivada" dense rounded class="q-mt-md ficha-anio-aviso" role="status">
+            <template #avatar><q-icon name="info_outline" color="warning" size="20px" /></template>
+            {{ avisoFichaArchivada }}
+          </q-banner>
         </q-card-section>
         <q-card-actions align="right">
-          <q-btn flat label="Cancelar" v-close-popup @click="anioParaAgregar = null" />
-          <q-btn flat label="Agregar" color="primary" :disable="anioParaAgregar === null"
-            @click="agregarAnioAlMarcador" />
+          <q-btn flat label="Cancelar" v-close-popup :disable="guardandoAnio" />
+          <q-btn unelevated label="Agregar" color="primary" :disable="anioParaAgregar === null"
+            :loading="guardandoAnio" @click="anioParaAgregar !== null && activarMarcadorEnAnio(anioParaAgregar)" />
         </q-card-actions>
       </q-card>
     </q-dialog>
 
-    <q-drawer v-model="drawerVisible" side="right" :width="500" overlay behavior="desktop" bordered>
-      <!-- Header -->
-      <div class="drawer-header">
-        <div class="row items-center justify-between q-px-md q-pt-md q-pb-sm">
-          <div class="row items-center no-wrap q-gutter-sm">
-            <q-avatar size="38px" color="white" text-color="blue-8" class="drawer-logo-avatar">
-              <q-icon name="travel_explore" size="22px" />
-            </q-avatar>
-            <div>
-              <div class="text-subtitle1 text-weight-bold text-white lh-tight">Panel de Control</div>
-              <div class="text-caption drawer-subtitle">
-                {{ marcadoresFiltrados.length }} / {{ gisStore.marcadores.length }} registros
-              </div>
-            </div>
+    <q-dialog :model-value="grupoAbierto !== null"
+      @update:model-value="!$event && (grupoAbierto = null)"
+      aria-labelledby="titulo-grupo-marcadores">
+      <q-card class="grupo-marcadores">
+        <q-card-section class="row items-center no-wrap justify-between">
+          <div>
+            <h2 id="titulo-grupo-marcadores" class="text-h6 q-my-none">{{ grupoAbierto?.length }} informes en este grupo</h2>
+            <div class="text-caption text-grey-7">Elegí un informe para abrir su ficha.</div>
           </div>
-          <q-btn icon="close" flat round dense color="white" size="sm" @click="drawerVisible = false" />
-        </div>
-
-        <!-- Búsqueda dentro del header -->
-        <div class="q-px-md q-pb-md">
-          <q-input v-model="unifiedSearchTerm" dense debounce="300" placeholder="Buscar titular o integrante..."
-            clearable class="drawer-search" bg-color="white" filled>
-            <template v-slot:prepend>
-              <q-icon name="search" color="blue-6" size="xs" />
-            </template>
-          </q-input>
-        </div>
-      </div>
-
-      <q-scroll-area class="drawer-content">
-
-        <!-- Filtro de vulnerabilidad -->
-        <div class="q-px-md q-pt-md q-pb-sm">
-          <div class="row items-center q-mb-sm">
-            <q-icon name="filter_alt" color="blue-6" size="xs" class="q-mr-xs" />
-            <span class="drawer-section-label">VULNERABILIDAD</span>
-            <q-space />
-            <q-btn v-if="filtrosVulnerabilidad.length > 0" @click="limpiarFiltros" label="Limpiar" color="negative" flat
-              dense size="xs" no-caps />
-          </div>
-          <div class="vuln-grid">
-            <button v-for="icono in iconosDisponibles" :key="icono.value" class="vuln-btn"
-              :class="{ 'vuln-btn--active': filtrosVulnerabilidad.includes(icono.value) }"
-              @click="toggleFiltroVulnerabilidad(icono.value)">
-              <img :src="icono.value" class="vuln-icon" />
-              <span class="vuln-label">{{ icono.label }}</span>
-            </button>
-          </div>
-        </div>
-
-        <q-separator class="q-mx-md" />
-
-        <!-- Encabezado de registros -->
-        <div class="row items-center q-px-md q-pt-md q-pb-xs">
-          <q-icon name="people_alt" color="blue-6" size="xs" class="q-mr-xs" />
-          <span class="drawer-section-label">REGISTROS</span>
-          <q-space />
-          <q-badge color="blue-7" :label="marcadoresFiltrados.length" rounded />
-        </div>
-
-        <!-- Lista de marcadores -->
-        <div class="q-px-sm q-pb-md q-pt-xs">
-          <div v-if="marcadoresFiltrados.length === 0" class="text-center text-grey-5 q-pa-xl">
-            <q-icon name="search_off" size="48px" class="q-mb-sm" />
-            <div class="text-body2 text-weight-medium">Sin resultados</div>
-            <div class="text-caption q-mt-xs">Probá con otro filtro o búsqueda</div>
-          </div>
-
-          <div v-for="marcador in marcadoresFiltrados" :key="marcador.id" class="marcador-item"
-            @click="verInfoMarcador(marcador)">
-            <div class="row items-center no-wrap q-pa-sm q-gutter-sm">
-              <q-avatar size="40px" square class="marcador-avatar">
-                <img :src="marcador.icono" />
+          <q-btn flat round dense icon="close" aria-label="Cerrar grupo" @click="grupoAbierto = null" />
+        </q-card-section>
+        <q-separator />
+        <q-list separator class="grupo-marcadores-lista">
+          <q-item v-for="marcador in grupoAbierto" :key="marcador.id" clickable v-ripple
+            @click="abrirMarcadorDelGrupo(marcador.id)">
+            <q-item-section avatar>
+              <q-avatar v-if="marcador.icono" size="30px">
+                <img :src="marcador.icono" alt="" />
               </q-avatar>
-              <div class="col min-width-0">
-                <div class="marcador-nombre">{{ marcador.nombre }} {{ marcador.apellido }}</div>
-                <div class="marcador-direccion">
-                  <q-icon name="place" size="10px" class="q-mr-xs" />{{ marcador.direccion }}
-                </div>
-                <div v-if="marcador.integrantes && marcador.integrantes.length > 0"
-                  class="row items-center q-gutter-xs q-mt-xs">
-                  <q-chip v-for="integrante in marcador.integrantes.slice(0, 2)" :key="integrante.dni" color="blue-1"
-                    text-color="blue-9" size="xs" class="q-ma-none"
-                    :title="`${integrante.nombre} ${integrante.apellido} - DNI: ${integrante.dni}`">
-                    {{ integrante.nombre.split(' ')[0] }}
-                  </q-chip>
-                  <q-chip v-if="marcador.integrantes.length > 2" color="grey-3" text-color="grey-7" size="xs"
-                    class="q-ma-none">
-                    +{{ marcador.integrantes.length - 2 }}
-                  </q-chip>
-                </div>
-              </div>
-              <q-icon name="chevron_right" color="blue-4" size="18px" class="flex-shrink-0" />
-            </div>
-          </div>
-        </div>
+              <q-icon v-else name="place" color="primary" />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label>{{ marcador.nombre }} {{ marcador.apellido }}</q-item-label>
+              <q-item-label v-if="marcador.direccion" caption>{{ marcador.direccion }}</q-item-label>
+            </q-item-section>
+            <q-item-section side>
+              <q-icon name="chevron_right" aria-hidden="true" />
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-card>
+    </q-dialog>
 
-      </q-scroll-area>
-    </q-drawer>
+    <PanelMarcadores v-model:open="drawerVisible" v-model:busqueda="unifiedSearchTerm"
+      :filtros="filtrosVulnerabilidad" :niveles="iconosDisponibles" :marcadores="marcadoresFiltrados"
+      :base="marcadoresPorTexto" :total="totalDelAnio" :anio="filtroAño"
+      :seleccionado-id="gisStore.marcadorSeleccionado?.id" @toggle-filtro="toggleFiltroVulnerabilidad"
+      @limpiar="limpiarFiltrosPanel" @seleccionar="verInfoMarcador" />
+
+    <!-- Alta de marcadores: se activa con el botón y se ubica con un clic -->
+    <div v-if="puedeAgregarAhora && !modalVisible" class="agregar-control">
+      <q-btn v-if="!modoAgregar" unelevated rounded no-caps color="primary" icon="add_location_alt"
+        label="Agregar marcador" padding="10px 20px" class="agregar-boton" @click="activarModoAgregar" />
+      <div v-else class="agregar-aviso row items-center no-wrap" role="status">
+        <q-icon name="ads_click" size="22px" class="q-mr-sm" />
+        <span>Hacé clic en el mapa para ubicar el marcador</span>
+        <q-btn flat dense no-caps color="white" label="Cancelar" class="q-ml-md" @click="modoAgregar = false">
+          <q-tooltip>Esc</q-tooltip>
+        </q-btn>
+      </div>
+    </div>
 
     <!-- Selector de año sobre el mapa -->
     <div class="year-filter-control">
-      <q-card flat class="year-filter-card row items-center q-pa-xs no-wrap">
-        <q-icon name="event" size="md" color="primary" class="q-mx-xs" />
-        <q-btn v-for="opcion in opcionesAño" :key="String(opcion.value)" :label="opcion.label" dense no-caps unelevated
-          size="sm" :color="filtroAño === opcion.value ? 'primary' : 'white'"
-          :text-color="filtroAño === opcion.value ? 'white' : 'grey-8'" :outline="filtroAño !== opcion.value"
-          class="year-btn q-mx-xs" @click="filtroAño = opcion.value" />
-      </q-card>
+      <SelectorAnio v-model="filtroAño" :opciones="opcionesAño" :cantidad="totalDelAnio" :cargando="cargandoAnio" />
     </div>
 
     <div class="fixed-bottom-right q-mb-md q-mr-md" style="display: flex; flex-direction: column; gap: 12px">
-      <q-btn v-if="!drawerVisible" icon="menu" round size="lg" color="primary" @click="drawerVisible = true">
-        <q-tooltip> Ver referencias y datos </q-tooltip>
-      </q-btn>
-
       <q-btn icon="map" round size="lg" color="primary" @click="cambiarMapaBase">
         <q-tooltip anchor="center right" self="center left" :offset="[10, 10]" max-width="200px">
           {{
@@ -620,6 +454,7 @@
     </div>
 
     <q-drawer v-model="modalVisible" side="right" :width="820" overlay bordered behavior="desktop"
+      @hide="volverATablaSiCorresponde"
       v-if="!permisos.soloLectura">
       <div class="full-height column no-wrap" style="height: 100vh">
 
@@ -1150,25 +985,32 @@
   </q-page>
 </template>
 <script setup lang="ts">
-import { ref, onMounted, watch, computed, nextTick } from 'vue';
+import { ref, shallowRef, onMounted, onBeforeUnmount, watch, computed, nextTick } from 'vue';
 import { useGisStore, Marcador } from 'src/stores/gisStore';
 import 'ol/ol.css';
-import { Map, View } from 'ol';
+import { Map as MapaOL, View } from 'ol';
 import { Tile as TileLayer } from 'ol/layer';
-import { OSM, XYZ } from 'ol/source';
+import { Cluster, OSM, XYZ } from 'ol/source';
 import { fromLonLat, toLonLat, transformExtent } from 'ol/proj';
 import { Feature } from 'ol';
+import type { FeatureLike } from 'ol/Feature';
 import { Point } from 'ol/geom';
+import { boundingExtent, getHeight, getWidth } from 'ol/extent';
 import { Vector as VectorLayer } from 'ol/layer';
 import { Vector as VectorSource } from 'ol/source';
-import { Style, Icon } from 'ol/style';
-import { Geometry } from 'ol/geom';
+import { Style, Icon, Text, Fill, Stroke, Circle as CircleStyle } from 'ol/style';
+import Overlay from 'ol/Overlay';
 import Modify from 'ol/interaction/Modify';
 import { jsPDF } from 'jspdf';
 import { useQuasar } from 'quasar';
+import { useRoute, useRouter } from 'vue-router';
+import FichaMarcador from 'src/components/FichaMarcador.vue';
+import { nivelesVulnerabilidad as iconosDisponibles } from 'src/utils/vulnerabilidad';
 import HistorialMarcador from 'src/components/HistorialMarcador.vue';
 import HistorialAnual from 'src/components/HistorialAnual.vue';
 import InfoCard from 'src/components/InfoCard.vue';
+import PanelMarcadores from 'src/components/PanelMarcadores.vue';
+import SelectorAnio from 'src/components/SelectorAnio.vue';
 
 
 let modifyInteraction: Modify | null = null;
@@ -1176,12 +1018,21 @@ let marcadorTemporal: Feature<Point> | null = null;
 
 const $q = useQuasar();
 const gisStore = useGisStore();
+const route = useRoute();
+const router = useRouter();
+const marcadorVinculado = Number(route.query.ver);
+const anioDelEnlace = Number(route.query.anio);
+const anioHistoricoVinculado = marcadorVinculado > 0 && Number.isInteger(anioDelEnlace) &&
+  anioDelEnlace >= 1900 && anioDelEnlace < new Date().getFullYear()
+  ? anioDelEnlace
+  : null;
 const mapContainer = ref<HTMLElement | null>(null);
 const modalVisible = ref(false);
 const editando = ref(false);
 const unifiedSearchTerm = ref('');
 const guardando = ref(false);
 const drawerVisible = ref(false);
+const grupoAbierto = shallowRef<Marcador[] | null>(null);
 
 const formulario = ref();
 
@@ -1198,53 +1049,62 @@ let dniSearchTimeout: ReturnType<typeof setTimeout> | null = null;
 // === Gestión de años activos del marcador ===
 const mostrarDialogAnio = ref(false);
 const anioParaAgregar = ref<number | null>(null);
-const anioSiguiente = new Date().getFullYear();
+const anioActual = new Date().getFullYear();
+const aniosArchivadosMarcador = ref<number[] | null>(null);
+const cargandoAniosMarcador = ref(false);
+const guardandoAnio = ref(false);
 
 const marcadorAniosActivos = computed<number[]>(() => {
   const m = gisStore.marcadorSeleccionado;
   if (!m) return [];
   if (m.anios && m.anios.length > 0) return [...m.anios].sort();
-  return [new Date(m.fechaCreacion).getFullYear()];
+  const anioAlta = new Date(m.fechaCreacion).getFullYear();
+  return Number.isFinite(anioAlta) ? [anioAlta] : [];
 });
 
 const aniosDisponiblesParaAgregar = computed(() =>
   opcionesAño.value
-    .filter((o) => o.value !== null && !marcadorAniosActivos.value.includes(parseInt(o.value as string)))
-    .map((o) => ({ label: o.label, value: parseInt(o.value as string) }))
+    .filter((o) => o.value !== null && Number(o.value) < anioActual && !marcadorAniosActivos.value.includes(Number(o.value)))
+    .map((o) => ({ label: o.label, value: Number(o.value) }))
 );
 
-async function agregarAnioAlMarcador() {
-  if (!gisStore.marcadorSeleccionado || anioParaAgregar.value === null) return;
-  const nuevosAnios = [...marcadorAniosActivos.value, anioParaAgregar.value];
-  try {
-    await gisStore.actualizarAniosMarcador(gisStore.marcadorSeleccionado.id, nuevosAnios);
-    mostrarDialogAnio.value = false;
-    anioParaAgregar.value = null;
-    $q.notify({ type: 'positive', message: 'Año agregado correctamente', position: 'top', timeout: 2000 });
-  } catch {
-    $q.notify({ type: 'negative', message: 'Error al agregar año', position: 'top' });
+const avisoFichaArchivada = computed(() => {
+  const anio = anioParaAgregar.value;
+  if (anio === null || aniosArchivadosMarcador.value?.includes(anio)) return '';
+  if (aniosArchivadosMarcador.value === null) {
+    return 'No se pudo comprobar si el año elegido tiene una ficha archivada.';
   }
-}
+  return `No hay una ficha archivada para ${anio}. En el mapa pueden verse datos actuales o de un año anterior.`;
+});
 
-async function renovarParaAnioSiguiente() {
-  if (!gisStore.marcadorSeleccionado) return;
-  const nuevosAnios = [...marcadorAniosActivos.value, anioSiguiente];
+async function activarMarcadorEnAnio(anio: number) {
+  const id = gisStore.marcadorSeleccionado?.id;
+  if (!id || !permisos.value.puedeEditar || guardandoAnio.value || cargandoAniosMarcador.value ||
+    marcadorAniosActivos.value.includes(anio)) return;
+
+  guardandoAnio.value = true;
   try {
-    await gisStore.actualizarAniosMarcador(gisStore.marcadorSeleccionado.id, nuevosAnios);
-    $q.notify({ type: 'positive', message: `Renovado para ${anioSiguiente}`, position: 'top', timeout: 2000 });
+    await gisStore.actualizarAniosMarcador(id, [...marcadorAniosActivos.value, anio]);
+    mostrarDialogAnio.value = false;
+    $q.notify({ type: 'positive', message: `Marcador activado para ${anio}`, position: 'top', timeout: 2000 });
   } catch {
-    $q.notify({ type: 'negative', message: 'Error al renovar', position: 'top' });
+    $q.notify({ type: 'negative', message: `No se pudo activar el marcador para ${anio}`, position: 'top' });
+  } finally {
+    guardandoAnio.value = false;
   }
 }
 
 async function removerAnioDelMarcador(anio: number) {
-  if (!gisStore.marcadorSeleccionado || marcadorAniosActivos.value.length <= 1) return;
+  if (!gisStore.marcadorSeleccionado || marcadorAniosActivos.value.length <= 1 || guardandoAnio.value || cargandoAniosMarcador.value) return;
   const nuevosAnios = marcadorAniosActivos.value.filter((a) => a !== anio);
+  guardandoAnio.value = true;
   try {
     await gisStore.actualizarAniosMarcador(gisStore.marcadorSeleccionado.id, nuevosAnios);
     $q.notify({ type: 'positive', message: `Año ${anio} removido`, position: 'top', timeout: 2000 });
   } catch {
     $q.notify({ type: 'negative', message: 'Error al remover año', position: 'top' });
+  } finally {
+    guardandoAnio.value = false;
   }
 }
 
@@ -1253,80 +1113,82 @@ const anioInfoPanel = ref<number | null>(null);
 const aniosInfoPanel = ref<Array<{ label: string; value: number }>>([]);
 const cargandoAnioInfo = ref(false);
 
-// Cuando se selecciona un marcador DIFERENTE, cargar los años disponibles
 watch(
   () => gisStore.marcadorSeleccionado?.id,
-  async (nuevoId) => {
-    if (nuevoId) {
-      const currentYear = new Date().getFullYear();
-      try {
-        const [anios, aniosActivos] = await Promise.all([
-          gisStore.cargarAniosDisponibles(nuevoId),
-          gisStore.cargarAniosActivosMarcador(nuevoId),
-        ]);
-        // Mezclar años con snapshot histórico + años activos del marcador vivo
-        const aniosMerged = [...new Set([...anios, ...aniosActivos])].sort((a, b) => b - a);
-        // Actualizar anios en el marcador seleccionado para que los chips sean correctos
-        if (gisStore.marcadorSeleccionado?.id === nuevoId) {
-          gisStore.marcadorSeleccionado = { ...gisStore.marcadorSeleccionado, anios: aniosActivos.length ? aniosActivos : gisStore.marcadorSeleccionado.anios };
-        }
-        aniosInfoPanel.value = aniosMerged.map((a: number) => ({
-          label: a === currentYear ? `${a} (actual)` : `${a}`,
-          value: a,
-        }));
-        // Establecer el año según el filtro global o el más reciente
-        if (filtroAño.value !== null) {
-          anioInfoPanel.value = parseInt(filtroAño.value);
-        } else {
-          anioInfoPanel.value = aniosMerged.length > 0 ? aniosMerged[0] : currentYear;
-        }
-      } catch {
-        aniosInfoPanel.value = [{ label: `${currentYear} (actual)`, value: currentYear }];
-        anioInfoPanel.value = currentYear;
-      }
+  async (id, _anterior, onCleanup) => {
+    mostrarDialogAnio.value = false;
+    anioParaAgregar.value = null;
+    aniosArchivadosMarcador.value = null;
+    cargandoAniosMarcador.value = Boolean(id);
+
+    const informeInicial = gisStore.marcadorSeleccionado;
+    const anioDelInforme = informeInicial?.anio_dato ?? anioActual;
+    anioInfoPanel.value = anioDelInforme;
+    aniosInfoPanel.value = opcionesDeConsulta([anioActual, anioDelInforme]);
+    if (!id) return;
+
+    const carga = new AbortController();
+    onCleanup(() => carga.abort());
+    try {
+      const [anios, aniosActivos] = await Promise.all([
+        gisStore.cargarAniosDisponibles(id, carga.signal),
+        gisStore.cargarAniosActivosMarcador(id),
+      ]);
+      const marcador = gisStore.marcadorSeleccionado;
+      if (carga.signal.aborted || marcador?.id !== id) return;
+
+      // La API siempre incluye el año actual, también cuando no hay fichas archivadas.
+      aniosArchivadosMarcador.value = anios.length ? anios.filter((anio) => anio < anioActual) : null;
+      aniosInfoPanel.value = opcionesDeConsulta([anioActual, anioDelInforme, ...anios]);
+      if (aniosActivos.length) gisStore.marcadorSeleccionado = { ...marcador, anios: aniosActivos };
+    } finally {
+      if (!carga.signal.aborted) cargandoAniosMarcador.value = false;
     }
   },
   { flush: 'post' }
 );
 
+function opcionesDeConsulta(anios: number[]) {
+  return [...new Set(anios)].sort((a, b) => b - a).map((anio) => ({
+    label: anio === anioActual ? anio + ' (actual)' : String(anio),
+    value: anio,
+  }));
+}
+
+
+async function seleccionarInformeAnual(id: number, anio: number) {
+  const seleccionAnterior = gisStore.marcadorSeleccionado;
+  const datos = await gisStore.cargarDatosAnuales(id, anio, cargaMapa.signal);
+  if (cargaMapa.signal.aborted || gisStore.marcadorSeleccionado?.id !== seleccionAnterior?.id) return;
+
+  gisStore.marcadorSeleccionado = {
+    ...datos.marcador,
+    id,
+    esDatoVivo: datos.esDatoVivo,
+    anio_dato: datos.anio,
+    anios: seleccionAnterior?.id === id ? seleccionAnterior.anios ?? datos.marcador.anios : datos.marcador.anios,
+  };
+  gisStore.marcadorSeleccionadoProgramasCompletos = datos.marcador.programas || [];
+}
+
 async function cambiarAnioInfoPanel(anio: number) {
-  if (!gisStore.marcadorSeleccionado) return;
-  const marcadorId = gisStore.marcadorSeleccionado.id;
-  const currentYear = new Date().getFullYear();
-  // Guardar los años activos antes de cargar el snapshot histórico
-  const aniosPreservados = gisStore.marcadorSeleccionado.anios;
+  const id = gisStore.marcadorSeleccionado?.id;
+  if (!id) return;
   cargandoAnioInfo.value = true;
 
-  console.log(`[AñoPanel] Cambiando a año ${anio} para marcador id=${marcadorId}`);
-
   try {
-    if (anio === currentYear) {
-      // Año actual: cargar datos vivos completos
-      await gisStore.seleccionarMarcador(marcadorId);
-      console.log('[AñoPanel] Año actual - datos vivos:', gisStore.marcadorSeleccionado);
+    if (anio === new Date().getFullYear()) {
+      await gisStore.seleccionarMarcador(id, cargaMapa.signal);
     } else {
-      // Año pasado: cargar datos del endpoint anual
-      const datos = await gisStore.cargarDatosAnuales(marcadorId, anio);
-      console.log(`[AñoPanel] Respuesta del endpoint /anual/${anio}:`, datos);
-      console.log(`[AñoPanel] esDatoVivo: ${datos?.esDatoVivo}, anio: ${datos?.anio}`);
-      console.log('[AñoPanel] Dirección recibida:', datos?.marcador?.direccion);
-      if (datos && datos.marcador) {
-        gisStore.marcadorSeleccionado = {
-          ...datos.marcador,
-          esDatoVivo: datos.esDatoVivo,
-          anio_dato: datos.anio,
-          // Preservar los años activos actuales para que los chips sigan mostrándose correctamente
-          anios: aniosPreservados ?? datos.marcador.anios,
-        };
-        gisStore.marcadorSeleccionadoProgramasCompletos = datos.marcador.programas || [];
-      }
+      await seleccionarInformeAnual(id, anio);
     }
   } catch (error) {
-    console.error('[AñoPanel] Error al cambiar año del marcador:', error);
+    if (!cargaMapa.signal.aborted) console.error('Error al cambiar el año del marcador:', error);
   } finally {
     cargandoAnioInfo.value = false;
   }
 }
+
 
 function esProgramaActivoEnAnio(p: { estado: string; fechaInicio: string; fechaFin?: string | null }, anio: number | null): boolean {
   if (p.estado !== 'activo') return false;
@@ -1416,18 +1278,16 @@ const permisos = computed(() => {
     soloLectura: rol.value === 'visor',
   };
 });
-// Modificación de los labels de iconosDisponibles para ocupar menos espacio
-const iconosDisponibles = [
-  { label: 'Alta', value: '/marker-icon.png' },
-  { label: 'Media', value: '/marker-icon-2.png' },
-  { label: 'Baja', value: '/marker-icon-3.png' },
-  { label: 'Específica', value: '/marker-icon-4.png' },
-];
-
 const filtrosVulnerabilidad = ref<string[]>([]);
 
-const filtroAño = ref<string | null>(new Date().getFullYear().toString()); // Por defecto año actual
-const cargandoAño = ref(false);
+const filtroAño = ref<string | null>(
+  marcadorVinculado > 0 && route.query.anio === 'todos'
+    ? null
+    : String(anioHistoricoVinculado ?? new Date().getFullYear())
+);
+const cargaMapa = new AbortController();
+let cargaMarcadores: AbortController | undefined;
+const cargandoAnio = ref(false);
 
 const opcionesAño = computed<Array<{ label: string; value: string | null }>>(() => {
   const currentYear = new Date().getFullYear();
@@ -1435,17 +1295,56 @@ const opcionesAño = computed<Array<{ label: string; value: string | null }>>(()
   for (let y = currentYear; y >= 2025; y--) {
     opts.push({ label: String(y), value: String(y) });
   }
+  if (anioHistoricoVinculado !== null && anioHistoricoVinculado < 2025) {
+    opts.push({ label: String(anioHistoricoVinculado), value: String(anioHistoricoVinculado) });
+  }
   opts.push({ label: 'Todos', value: null });
   return opts;
 });
 
+const modoAgregar = ref(false);
+// En años anteriores no se pueden crear marcadores
+const puedeAgregarAhora = computed(
+  () =>
+    permisos.value.puedeCrear &&
+    (filtroAño.value === null || filtroAño.value === new Date().getFullYear().toString()),
+);
+watch(puedeAgregarAhora, (puede) => {
+  if (!puede) modoAgregar.value = false;
+});
+
+function activarModoAgregar() {
+  gisStore.cerrarInfo();
+  modoAgregar.value = true;
+}
+
+const cancelarConEsc = (e: KeyboardEvent) => {
+  if (e.key === 'Escape') modoAgregar.value = false;
+};
+onMounted(() => window.addEventListener('keydown', cancelarConEsc));
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', cancelarConEsc);
+  if (dniSearchTimeout) clearTimeout(dniSearchTimeout);
+  cargaMapa.abort();
+  cargaMarcadores?.abort();
+  map?.getView().un('change:resolution', actualizarVistaGeneral);
+  map?.getViewport().removeEventListener('pointerleave', limpiarCursorDelMapa);
+  map?.dispose();
+  fuenteGrupos.un('change', actualizarAnillo);
+  fuenteGrupos.setSource(null);
+});
+
 // Helper para recargar marcadores respetando el filtro de año actual
 async function recargarMarcadoresDesdeAPI() {
-  if (filtroAño.value !== null) {
-    await gisStore.cargarMarcadoresPorAnio(parseInt(filtroAño.value));
-  } else {
-    await gisStore.cargarMarcadoresDesdeAPI();
-  }
+  if (cargaMapa.signal.aborted) return;
+  cargaMarcadores?.abort();
+  cargaMarcadores = new AbortController();
+  const anio = filtroAño.value === null ? null : Number(filtroAño.value);
+  const { signal } = cargaMarcadores;
+  cargandoAnio.value = true;
+  await gisStore.cargarMarcadores(anio, signal);
+  // Si se canceló, la carga que la reemplazó apaga el indicador
+  if (!signal.aborted) cargandoAnio.value = false;
 }
 
 function toggleFiltroVulnerabilidad(icono: string) {
@@ -1457,8 +1356,9 @@ function toggleFiltroVulnerabilidad(icono: string) {
   }
 }
 
-function limpiarFiltros() {
+function limpiarFiltrosPanel() {
   filtrosVulnerabilidad.value = [];
+  unifiedSearchTerm.value = '';
 }
 
 // Tipos de programa (primer selector)
@@ -1704,9 +1604,125 @@ const nuevoMarcador = ref({
   anios: [] as number[],
 });
 
-let map: Map;
-let hoveredFeature: Feature | null = null;
-let vectorSource = new VectorSource();
+type PuntoMarcador = Feature<Point>;
+type EstadoIcono = 'normal' | 'hover' | 'seleccionado';
+
+let map: MapaOL;
+let grupoBajoCursor: FeatureLike | undefined;
+const zoomInicial = 14;
+const distanciaDeGrupo = 36;
+let zoomGeneral = zoomInicial;
+let mostrandoVistaGeneral = true;
+const fuenteMarcadores = new VectorSource<PuntoMarcador>({ wrapX: false });
+const fuenteEdicion = new VectorSource<PuntoMarcador>({ wrapX: false });
+const fuenteGrupos = new Cluster({
+  source: fuenteMarcadores,
+  distance: distanciaDeGrupo,
+  minDistance: 20,
+  wrapX: false,
+});
+const capaMarcadores = new VectorLayer({ source: fuenteGrupos, style: estiloGrupo });
+const estilosIndividuales = new WeakMap<PuntoMarcador, Partial<Record<EstadoIcono, Style>>>();
+const estilosGrupos = new Map<string, Style>();
+
+// ---------- Resaltado del marcador seleccionado ----------
+// Anillo que pulsa alrededor del marcador (elemento HTML sobre el mapa)
+const anillo = document.createElement('div');
+anillo.className = 'marcador-anillo';
+const anilloOverlay = new Overlay({ element: anillo, positioning: 'center-center', stopEvent: false });
+
+function puntosDelGrupo(grupo: FeatureLike): PuntoMarcador[] {
+  return grupo.get('features');
+}
+
+function datosDelPunto(punto: PuntoMarcador): Marcador {
+  return punto.get('marcador');
+}
+
+function nombreDelMarcador(marcador: Marcador) {
+  return [marcador.nombre, marcador.apellido].filter(Boolean).join(' ');
+}
+
+function estiloMarcador(punto: PuntoMarcador, estado: EstadoIcono) {
+  const estilos = estilosIndividuales.get(punto) ?? {};
+  if (estilos[estado]) return estilos[estado];
+
+  const marcador = datosDelPunto(punto);
+  const seleccionado = estado === 'seleccionado';
+  const hover = estado === 'hover';
+  const estilo = new Style({
+    image: marcador.icono
+      ? new Icon({ src: marcador.icono, scale: seleccionado ? 0.18 : hover ? 0.15 : 0.1 })
+      : new CircleStyle({
+          radius: seleccionado || hover ? 9 : 7,
+          fill: new Fill({ color: '#52657c' }),
+          stroke: new Stroke({ color: '#fff', width: 2 }),
+        }),
+    zIndex: seleccionado ? 10 : hover ? 5 : 0,
+    ...(seleccionado && {
+      text: new Text({
+        text: nombreDelMarcador(marcador),
+        offsetY: -38,
+        font: '600 13px Roboto, sans-serif',
+        fill: new Fill({ color: '#fff' }),
+        backgroundFill: new Fill({ color: '#1565c0' }),
+        backgroundStroke: new Stroke({ color: '#fff', width: 1.5 }),
+        padding: [4, 8, 2, 8],
+      }),
+    }),
+  });
+  estilos[estado] = estilo;
+  estilosIndividuales.set(punto, estilos);
+  return estilo;
+}
+
+function estiloGrupo(grupo: FeatureLike) {
+  const puntos = puntosDelGrupo(grupo);
+  const total = puntos.length;
+  const idSeleccionado = gisStore.marcadorSeleccionado?.id;
+  const seleccionado = idSeleccionado !== undefined &&
+    puntos.some((punto) => punto.getId() === idSeleccionado);
+  const hover = grupo === grupoBajoCursor;
+  if (total === 1 && !mostrandoVistaGeneral) {
+    return estiloMarcador(puntos[0], seleccionado ? 'seleccionado' : hover ? 'hover' : 'normal');
+  }
+
+  const etiqueta = mostrandoVistaGeneral ? String(total) : '…';
+  const clave = etiqueta + ':' + hover + ':' + seleccionado;
+  const estiloGuardado = estilosGrupos.get(clave);
+  if (estiloGuardado) return estiloGuardado;
+
+  const radio = 15 + Math.min(12, etiqueta.length * 3) + (hover ? 2 : 0);
+  const estilo = new Style({
+    image: new CircleStyle({
+      radius: radio,
+      fill: new Fill({ color: hover || seleccionado ? '#103f7b' : '#1565c0' }),
+      stroke: new Stroke({ color: '#fff', width: 2.5 }),
+    }),
+    text: new Text({
+      text: etiqueta,
+      font: '700 13px Roboto, sans-serif',
+      fill: new Fill({ color: '#fff' }),
+    }),
+    zIndex: seleccionado ? 10 : hover ? 5 : 1,
+  });
+  estilosGrupos.set(clave, estilo);
+  return estilo;
+}
+
+function actualizarAnillo() {
+  const id = gisStore.marcadorSeleccionado?.id;
+  const grupo = id === undefined ? undefined : fuenteGrupos.getFeatures().find((feature) =>
+    puntosDelGrupo(feature).some((punto) => punto.getId() === id),
+  );
+  anilloOverlay.setPosition((grupo?.getGeometry() as Point | undefined)?.getCoordinates());
+}
+
+fuenteGrupos.on('change', actualizarAnillo);
+watch(() => gisStore.marcadorSeleccionado?.id, () => {
+  capaMarcadores.changed();
+  actualizarAnillo();
+});
 
 const mapTilerLayer = new TileLayer({
   source: new XYZ({
@@ -1721,9 +1737,8 @@ const osmLayer = new TileLayer({
   visible: true, // inicia visible
 });
 
-const marcadoresFiltrados = computed(() => {
-  const term = unifiedSearchTerm.value.toLowerCase();
-  const vulnerabilidadFilters = filtrosVulnerabilidad.value;
+const marcadoresPorTexto = computed(() => {
+  const term = unifiedSearchTerm.value.trim().toLowerCase();
   const año = filtroAño.value ? parseInt(filtroAño.value) : null;
 
   const filtered = gisStore.marcadores
@@ -1737,22 +1752,10 @@ const marcadoresFiltrados = computed(() => {
         }
       }
 
-      // Filtrado por vulnerabilidad
-      const matchesVulnerabilidad =
-        vulnerabilidadFilters.length === 0 ||
-        vulnerabilidadFilters.includes(m.icono);
-
-      if (!matchesVulnerabilidad) {
-        return false;
-      }
-
       // Filtrado por texto (si hay término de búsqueda)
       if (term) {
-        const matchesMainSearch =
-          m.nombre.toLowerCase().includes(term) ||
-          m.apellido.toLowerCase().includes(term) ||
-          m.direccion.toLowerCase().includes(term) ||
-          m.dni.toLowerCase().includes(term);
+        const matchesMainSearch = [m.nombre, m.apellido, m.direccion, m.dni]
+          .some((campo) => String(campo ?? '').toLowerCase().includes(term));
 
         const matchesIntegrantesSearch = m.integrantes?.some(
           (integrante: any) => {
@@ -1778,29 +1781,28 @@ const marcadoresFiltrados = computed(() => {
   return filtered;
 });
 
-const marcadoresFiltradosParaMapa = computed(() => {
-  const vulnerabilidadFilters = filtrosVulnerabilidad.value;
+const marcadoresFiltrados = computed(() =>
+  filtrosVulnerabilidad.value.length === 0
+    ? marcadoresPorTexto.value
+    : marcadoresPorTexto.value.filter((m) => filtrosVulnerabilidad.value.includes(m.icono)),
+);
+
+// Total del año elegido, sin búsqueda ni vulnerabilidad
+const totalDelAnio = computed(() => {
   const año = filtroAño.value ? parseInt(filtroAño.value) : null;
-
-  return gisStore.marcadores.filter((marcador) => {
-    // Filtrado por año (usa campo anios si existe, sino fechaCreacion)
-    if (año !== null) {
-      if (marcador.anios && marcador.anios.length > 0) {
-        if (!marcador.anios.includes(año)) return false;
-      } else {
-        if (new Date(marcador.fechaCreacion).getFullYear() !== año) return false;
-      }
-    }
-
-    // Filtrado por vulnerabilidad
-    if (vulnerabilidadFilters.length === 0) return true;
-    return vulnerabilidadFilters.includes(marcador.icono);
-  });
+  if (año === null) return gisStore.marcadores.length;
+  return gisStore.marcadores.filter((m) =>
+    m.anios && m.anios.length > 0
+      ? m.anios.includes(año)
+      : new Date(m.fechaCreacion).getFullYear() === año,
+  ).length;
 });
 
-watch(marcadoresFiltradosParaMapa, (nuevosMarcadores) => {
-  vectorSource.clear();
-  nuevosMarcadores.forEach(agregarMarcadorAlMapa);
+watch(marcadoresFiltrados, (nuevosMarcadores) => {
+  grupoAbierto.value = null;
+  limpiarCursorDelMapa();
+  fuenteMarcadores.clear(true);
+  fuenteMarcadores.addFeatures(nuevosMarcadores.map(crearPuntoMarcador));
 }, { immediate: true });
 
 // Avisar si el DNI ingresado ya pertenece a un marcador existente
@@ -1832,131 +1834,162 @@ watch(
   { flush: 'post' }
 );
 
-onMounted(() => {
-  const currentYear = new Date().getFullYear();
-
-  // Cargar marcadores por el año actual (usando el nuevo endpoint por-anio)
-  gisStore.cargarMarcadoresPorAnio(currentYear).then(async () => {
-    await nextTick();
+function grupoEnPixel(pixel: number[]) {
+  return map.forEachFeatureAtPixel(pixel, (grupo) => grupo, {
+    layerFilter: (capa) => capa === capaMarcadores,
+    hitTolerance: 4,
   });
+}
 
-  const vectorLayer = new VectorLayer({ source: vectorSource });
-  // Definir los límites del área permitida
+function actualizarCursorDelMapa(grupo?: FeatureLike) {
+  if (grupoBajoCursor !== grupo) {
+    grupoBajoCursor = grupo;
+    capaMarcadores.changed();
+  }
+  if (mapContainer.value) mapContainer.value.style.cursor = grupo ? 'pointer' : '';
+}
+
+function limpiarCursorDelMapa() {
+  actualizarCursorDelMapa();
+  tooltipVisible.value = false;
+}
+
+function seleccionarMarcadorEnMapa(id: number) {
+  if (filtroAño.value !== null) {
+    gisStore.seleccionarMarcadorDesdeCache(id);
+  } else {
+    void gisStore.seleccionarMarcador(id, cargaMapa.signal);
+  }
+}
+
+function abrirMarcadorDelGrupo(id: number) {
+  grupoAbierto.value = null;
+  seleccionarMarcadorEnMapa(id);
+}
+
+function seleccionarGrupo(grupo: FeatureLike) {
+  const puntos = puntosDelGrupo(grupo);
+  if (puntos.length === 1) {
+    seleccionarMarcadorEnMapa(datosDelPunto(puntos[0]).id);
+    return;
+  }
+
+  const limites = boundingExtent(puntos.map((punto) => {
+    const { longitud, latitud } = datosDelPunto(punto);
+    return fromLonLat([longitud, latitud]);
+  }));
+  const vista = map.getView();
+  const zoomActual = vista.getZoom() ?? 0;
+  const zoomMaximo = vista.getMaxZoom();
+  const distanciaAlZoomMaximo = vista.getResolutionForZoom(zoomMaximo) * distanciaDeGrupo;
+  if (
+    !mostrandoVistaGeneral ||
+    Math.max(getWidth(limites), getHeight(limites)) <= distanciaAlZoomMaximo ||
+    zoomActual >= zoomMaximo - 0.01
+  ) {
+    limpiarCursorDelMapa();
+    grupoAbierto.value = puntos.map(datosDelPunto).sort(
+      (a, b) => nombreDelMarcador(a).localeCompare(nombreDelMarcador(b), 'es-AR'),
+    );
+    return;
+  }
+
+  vista.fit(limites, {
+    padding: [56, 56, 56, 56],
+    maxZoom: Math.min(zoomActual + 3, zoomMaximo),
+    duration: 360,
+  });
+}
+
+function actualizarVistaGeneral() {
+  const vistaGeneral = (map.getView().getZoom() ?? zoomGeneral) <= zoomGeneral + 0.001;
+  if (vistaGeneral === mostrandoVistaGeneral) return;
+
+  mostrandoVistaGeneral = vistaGeneral;
+  limpiarCursorDelMapa();
+  fuenteGrupos.setDistance(vistaGeneral ? distanciaDeGrupo : 0);
+}
+
+onMounted(async () => {
+  const entradaConMarcador = Boolean(route.query.editar || route.query.ver);
+  const centroInicial = fromLonLat([-57.1339, -37.0017]);
+
   const extent = transformExtent(
-    [-57.2139, -37.0617, -57.0539, -36.9417], // [minLon, minLat, maxLon, maxLat] - extendido
+    [-57.2139, -37.0617, -57.0539, -36.9417],
     'EPSG:4326',
     'EPSG:3857'
   );
-  map = new Map({
+  map = new MapaOL({
     target: mapContainer.value as HTMLElement,
     layers: [
-      mapTilerLayer, // en vez de new OSM()
+      mapTilerLayer,
       osmLayer,
-      vectorLayer,
+      capaMarcadores,
+      new VectorLayer({ source: fuenteEdicion }),
     ],
     view: new View({
-      center: fromLonLat([-57.1339, -37.0017]),
-      zoom: 14, // más cerca para ver numeración
-      minZoom: 14,
+      center: centroInicial,
+      zoom: zoomInicial,
+      minZoom: zoomInicial,
       maxZoom: 20,
-      extent: extent,
+      extent,
+      showFullExtent: true,
       constrainOnlyCenter: false,
     }),
     controls: [],
+    overlays: [anilloOverlay],
   });
 
-  // Ya no se necesita este watch aquí porque marcadoresFiltradosParaMapa
-  // está fuera del onMounted y maneja la renderización filtrada automáticamente
-
+  const vista = map.getView();
+  const zoomAlAbrir = vista.getZoom();
+  const centroAlAbrir = vista.getCenter()?.slice();
+  vista.on('change:resolution', actualizarVistaGeneral);
+  map.on('movestart', limpiarCursorDelMapa);
+  map.getViewport().addEventListener('pointerleave', limpiarCursorDelMapa);
   map.on('pointermove', (event) => {
-    const pixel = event.pixel;
-    let featureFound = false;
-
-    map.forEachFeatureAtPixel(pixel, (feature) => {
-      const actualFeature = feature as Feature<Geometry>;
-
-      // Mostrar tooltip con el nombre del marcador
-      const nombre = actualFeature.get('nombre');
-      const apellido = actualFeature.get('apellido');
-      const nombreApellido = [nombre, apellido].filter(Boolean).join(' ');
-      if (nombreApellido) {
-        tooltipContent.value = nombreApellido;
-        tooltipPosition.value = { x: pixel[0] + 10, y: pixel[1] - 10 };
-        tooltipVisible.value = true;
-      }
-
-      if (hoveredFeature !== actualFeature) {
-        if (hoveredFeature) {
-          hoveredFeature.setStyle(
-            new Style({
-              image: new Icon({
-                src: hoveredFeature.get('icono'),
-                scale: 0.1,
-              }),
-            })
-          );
-        }
-
-        hoveredFeature = actualFeature;
-
-        hoveredFeature.setStyle(
-          new Style({
-            image: new Icon({
-              src: hoveredFeature.get('icono'),
-              scale: 0.15,
-            }),
-          })
-        );
-      }
-
-      featureFound = true;
-    });
-
-    if (!featureFound) {
-      // Ocultar tooltip cuando no hay marcador
+    const grupo = event.dragging || modoAgregar.value || modalVisible.value
+      ? undefined
+      : grupoEnPixel(event.pixel);
+    actualizarCursorDelMapa(grupo);
+    if (!grupo) {
       tooltipVisible.value = false;
-
-      if (hoveredFeature) {
-        hoveredFeature.setStyle(
-          new Style({
-            image: new Icon({
-              src: hoveredFeature.get('icono'),
-              scale: 0.1,
-            }),
-          })
-        );
-        hoveredFeature = null;
-      }
+      return;
     }
+
+    const puntos = puntosDelGrupo(grupo);
+    tooltipContent.value = puntos.length === 1
+      ? nombreDelMarcador(datosDelPunto(puntos[0]))
+      : mostrandoVistaGeneral ? puntos.length + ' informes' : 'Ver informes de este punto';
+    tooltipPosition.value = { x: event.pixel[0] + 10, y: event.pixel[1] - 10 };
+    tooltipVisible.value = true;
   });
 
   map.on('singleclick', (event) => {
-    let marcadorSeleccionado = false;
-
-    map.forEachFeatureAtPixel(event.pixel, (feature) => {
-      const id = feature.get('id');
-      if (id) {
-        if (filtroAño.value !== null) {
-          // Con filtro de año activo: usar cache (datos cargados con relaciones completas via por-anio)
-          gisStore.seleccionarMarcadorDesdeCache(id);
-        } else {
-          // Sin filtro de año: fetch individual con datos completos
-          gisStore.seleccionarMarcador(id);
-        }
-        marcadorSeleccionado = true;
-      }
-    });
-
-    if (!marcadorSeleccionado) {
-      // No permitir crear marcadores si estamos viendo un año pasado
-      const anioActual = new Date().getFullYear().toString();
-      if (filtroAño.value !== null && filtroAño.value !== anioActual) {
-        return;
-      }
-      const coords = toLonLat(event.coordinate) as [number, number];
-      abrirModal(coords);
+    if (modoAgregar.value) {
+      modoAgregar.value = false;
+      abrirModal(toLonLat(event.coordinate) as [number, number]);
+      return;
     }
+    if (modalVisible.value) return;
+
+    const grupo = grupoEnPixel(event.pixel);
+    if (grupo) seleccionarGrupo(grupo);
   });
+
+  await recargarMarcadoresDesdeAPI();
+  await nextTick();
+  if (cargaMapa.signal.aborted || entradaConMarcador || vista.getInteracting() || vista.getAnimating()) return;
+
+  const centroActual = vista.getCenter();
+  if (!centroAlAbrir || !centroActual || vista.getZoom() !== zoomAlAbrir ||
+    centroActual.some((coordenada, indice) => coordenada !== centroAlAbrir[indice])) return;
+  if (fuenteMarcadores.isEmpty() || !map.getSize()?.every((medida) => medida > 112)) return;
+
+  vista.setMinZoom(0);
+  vista.fit(fuenteMarcadores.getExtent(), { padding: [62, 56, 50, 56], maxZoom: zoomInicial });
+  zoomGeneral = vista.getZoom() ?? zoomInicial;
+  vista.setMinZoom(zoomGeneral);
+  actualizarVistaGeneral();
 });
 
 const capaBase = ref<'osm' | 'esri'>('osm');
@@ -2038,9 +2071,18 @@ function cerrarModal() {
   }
 
   if (marcadorTemporal) {
-    vectorSource.removeFeature(marcadorTemporal);
+    fuenteEdicion.removeFeature(marcadorTemporal);
     marcadorTemporal = null;
   }
+
+  volverATablaSiCorresponde();
+}
+
+/** Mensaje del servidor si es un error del pedido (4xx); si no, el genérico */
+function mensajeDeError(error: unknown, generico: string) {
+  const { response } = error as { response?: { status: number; data?: { message?: string | string[] } } };
+  const detalle = response && response.status < 500 ? response.data?.message : undefined;
+  return detalle ? String(detalle) : generico;
 }
 
 async function guardarMarcador() {
@@ -2051,14 +2093,6 @@ async function guardarMarcador() {
     marcador.icono = iconosDisponibles[0].value;
   }
 
-  // Limpiar marcador temporal si existe
-  if (marcadorTemporal) {
-    desactivarEdicionTemporal();
-    vectorSource.removeFeature(marcadorTemporal);
-    marcadorTemporal = null;
-  }
-
-  console.log('Datos a enviar:', marcador); // Debug: ver qué se está enviando
 
   try {
     if (editando.value) {
@@ -2075,9 +2109,10 @@ async function guardarMarcador() {
         id: gisStore.marcadorSeleccionado!.id,
         fechaCreacion: gisStore.marcadorSeleccionado!.fechaCreacion,
         anios: aniosActualizados,
+        programas: [...(marcador.programas ?? []), ...programasOcultos],
       };
       await gisStore.editarMarcador(marcadorConId as unknown as Marcador);
-      await recargarMarcadoresDesdeAPI();
+      if (!edicionDesdeTabla) await recargarMarcadoresDesdeAPI();
       $q.notify({
         type: 'positive',
         message: 'Marcador actualizado correctamente',
@@ -2091,10 +2126,6 @@ async function guardarMarcador() {
       const nuevoMarcadorCreado = await gisStore.agregarMarcador(marcadorNuevo as unknown as Omit<Marcador, 'id'>);
 
       if (nuevoMarcadorCreado?.id) {
-        agregarMarcadorAlMapa(nuevoMarcadorCreado);
-        if (!gisStore.marcadores.find((m) => m.id === nuevoMarcadorCreado.id)) {
-          gisStore.marcadores.push(nuevoMarcadorCreado);
-        }
         $q.notify({
           type: 'positive',
           message: 'Marcador creado correctamente',
@@ -2114,13 +2145,7 @@ async function guardarMarcador() {
   } catch (error: unknown) {
     console.error('Error completo al guardar marcador:', error);
 
-    let mensajeError = 'Error al guardar el marcador';
-    const e = error as { response?: { data?: { message?: string } }; message?: string };
-    if (e?.response?.data?.message) {
-      mensajeError = e.response.data.message;
-    } else if (e?.message) {
-      mensajeError = e.message;
-    }
+    const mensajeError = mensajeDeError(error, 'No se pudo guardar el marcador. Tus datos siguen en el formulario.');
 
     $q.notify({
       type: 'negative',
@@ -2344,8 +2369,7 @@ function activarEdicionTemporal() {
 
   if (marcadorTemporal) {
     modifyInteraction = new Modify({
-      source: vectorSource,
-      filter: (feature) => feature === marcadorTemporal,
+      source: fuenteEdicion,
     });
 
     map.addInteraction(modifyInteraction);
@@ -3494,7 +3518,7 @@ function abrirModal(coords: [number, number]) {
   };
 
   if (marcadorTemporal) {
-    vectorSource.removeFeature(marcadorTemporal);
+    fuenteEdicion.removeFeature(marcadorTemporal);
   }
 
   const iconoEdicion = '/marker-icon-7.png';
@@ -3514,39 +3538,32 @@ function abrirModal(coords: [number, number]) {
     })
   );
 
-  vectorSource.addFeature(marcadorTemporal);
+  fuenteEdicion.addFeature(marcadorTemporal);
 
   activarEdicionTemporal();
   modalVisible.value = true;
   editando.value = false;
 }
 
-function agregarMarcadorAlMapa(marcador: Marcador) {
+function crearPuntoMarcador(marcador: Marcador): PuntoMarcador {
   const feature = new Feature({
     geometry: new Point(fromLonLat([marcador.longitud, marcador.latitud])),
-    id: marcador.id,
+    marcador,
   });
-
-  // Agregar el nombreApellido al feature para el tooltip
-  feature.set('nombre', marcador.nombre);
-  feature.set('apellido', marcador.apellido);
-  feature.set(
-    'nombreApellido',
-    [marcador.nombre, marcador.apellido].filter(Boolean).join(' ')
-  );
-  feature.set('icono', marcador.icono);
-
-  const icon = new Icon({
-    src: marcador.icono,
-    scale: 0.1,
-  });
-
-  feature.setStyle(new Style({ image: icon }));
-  vectorSource.addFeature(feature);
+  feature.setId(marcador.id);
+  return feature;
 }
+
+// Programas que el formulario no muestra (finalizados o cancelados)
+let programasOcultos: any[] = [];
 
 function editarMarcadorSeleccionado() {
   if (!gisStore.marcadorSeleccionado) return;
+
+  const visibles = new Set((gisStore.marcadorSeleccionado.programas ?? []).map((p: any) => p.id));
+  programasOcultos = JSON.parse(
+    JSON.stringify((gisStore.marcadorSeleccionadoProgramasCompletos ?? []).filter((p: any) => !visibles.has(p.id))),
+  );
 
   // Hacemos una copia profunda para mantener todos los campos
   nuevoMarcador.value = JSON.parse(
@@ -3558,7 +3575,7 @@ function editarMarcadorSeleccionado() {
 
   // Si ya hay un marcador, lo eliminamos
   if (marcadorTemporal) {
-    vectorSource.removeFeature(marcadorTemporal);
+    fuenteEdicion.removeFeature(marcadorTemporal);
   }
 
   // Crear marcador temporal con la posición existente
@@ -3581,7 +3598,7 @@ function editarMarcadorSeleccionado() {
     })
   );
 
-  vectorSource.addFeature(marcadorTemporal);
+  fuenteEdicion.addFeature(marcadorTemporal);
 
   // Activar edición
   activarEdicionTemporal();
@@ -3600,16 +3617,19 @@ function eliminarMarcadorSeleccionado() {
       color: 'negative',
       label: 'Eliminar',
     },
-  }).onOk(() => {
+  }).onOk(async () => {
     // Si confirma, procedemos con la eliminación
     const id = gisStore.marcadorSeleccionado!.id;
-    gisStore.eliminarMarcador(id);
-
-    vectorSource.getFeatures().forEach((feature) => {
-      if (feature.get('id') === id) {
-        vectorSource.removeFeature(feature);
-      }
-    });
+    try {
+      await gisStore.eliminarMarcador(id);
+    } catch (error) {
+      $q.notify({
+        type: 'negative',
+        message: mensajeDeError(error, 'No se pudo eliminar el marcador'),
+        position: 'top',
+      });
+      return;
+    }
 
     gisStore.cerrarInfo();
 
@@ -3623,21 +3643,147 @@ function eliminarMarcadorSeleccionado() {
 }
 
 function verInfoMarcador(marcador: Marcador) {
-  if (filtroAño.value !== null) {
-    gisStore.seleccionarMarcadorDesdeCache(marcador.id);
-  } else {
-    gisStore.seleccionarMarcador(marcador.id);
-  }
+  seleccionarMarcadorEnMapa(marcador.id);
 
-  const coordenadas = fromLonLat([marcador.longitud, marcador.latitud]);
-  map.getView().animate({
-    center: coordenadas,
-    duration: 500,
-    zoom: 17,
+  const [x, y] = fromLonLat([marcador.longitud, marcador.latitud]);
+
+  nextTick(() => {
+    const anchoMapa = map.getSize()?.[0] ?? 0;
+    const ficha = document.querySelector<HTMLElement>('.info-panel');
+    const panel = drawerVisible.value ? document.querySelector<HTMLElement>('.pm-drawer') : null;
+    const izquierda = ficha ? ficha.getBoundingClientRect().right : 0;
+    const derecha = panel?.offsetWidth ?? 0;
+    // Si casi no queda lugar libre (pantallas chicas), se centra normal
+    const desvio = anchoMapa - izquierda - derecha > 120 ? (izquierda - derecha) / 2 : 0;
+
+    const view = map.getView();
+    view.animate({
+      center: [x - desvio * view.getResolutionForZoom(17), y],
+      duration: 500,
+      zoom: 17,
+    });
   });
 }
+let edicionDesdeTabla = false;
+
+function volverATablaSiCorresponde() {
+  if (!edicionDesdeTabla || cargaMapa.signal.aborted || route.path !== '/home') return;
+  edicionDesdeTabla = false;
+  router.back();
+}
+
+onMounted(async () => {
+  const idEdicion = Number(route.query.editar);
+  const id = idEdicion || marcadorVinculado;
+  if (!Number.isInteger(id) || id <= 0) return;
+  edicionDesdeTabla = Boolean(idEdicion) && router.options.history.state.edicionDesdeTabla === true;
+  const falloNavegacion = await router.replace({ path: '/home' });
+  if (falloNavegacion || cargaMapa.signal.aborted) return;
+  if (idEdicion && !permisos.value.puedeEditar) {
+    volverATablaSiCorresponde();
+    return;
+  }
+
+  gisStore.cerrarInfo();
+  try {
+    if (!idEdicion && anioHistoricoVinculado !== null) {
+      await seleccionarInformeAnual(id, anioHistoricoVinculado);
+    } else {
+      await gisStore.seleccionarMarcador(id, cargaMapa.signal);
+    }
+  } catch {
+    return;
+  }
+  const marcador = gisStore.marcadorSeleccionado;
+  if (cargaMapa.signal.aborted) return;
+  if (marcador?.id !== id) {
+    volverATablaSiCorresponde();
+    return;
+  }
+  map.getView().setZoom(17);
+  map.getView().setCenter(fromLonLat([marcador.longitud, marcador.latitud]));
+  if (idEdicion) editarMarcadorSeleccionado();
+});
 </script>
+<style>
+.ficha-anio-aviso {
+  background: rgba(242, 192, 55, 0.14);
+  border: 1px solid rgba(242, 192, 55, 0.45);
+  font-size: 13px;
+}
+
+.grupo-marcadores {
+  width: 440px;
+  max-width: 100%;
+}
+
+.grupo-marcadores-lista {
+  max-height: min(56vh, 440px);
+  overflow-y: auto;
+}
+
+/* Global: el anillo lo crea OpenLayers fuera de la plantilla */
+.marcador-anillo {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 3px solid #1565c0;
+  background: rgba(21, 101, 192, 0.18);
+  pointer-events: none;
+  animation: marcador-pulso 1.6s ease-out infinite;
+}
+
+@keyframes marcador-pulso {
+  0% {
+    box-shadow: 0 0 0 0 rgba(21, 101, 192, 0.55);
+  }
+
+  100% {
+    box-shadow: 0 0 0 22px rgba(21, 101, 192, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marcador-anillo {
+    animation: none;
+  }
+}
+</style>
 <style scoped>
+.mapa--agregando {
+  cursor: crosshair;
+}
+
+.agregar-control {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 500;
+  white-space: nowrap;
+}
+
+.agregar-boton {
+  box-shadow: var(--app-shadow-lg);
+}
+
+.agregar-aviso {
+  padding: 8px 10px 8px 18px;
+  border-radius: 999px;
+  background: #1565c0;
+  color: #fff;
+  box-shadow: var(--app-shadow-lg);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 599px) {
+  .agregar-aviso {
+    white-space: normal;
+    width: calc(100vw - 32px);
+    border-radius: 14px;
+  }
+}
+
 .header-gradient {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   position: relative;
@@ -3729,94 +3875,8 @@ function verInfoMarcador(marcador: Marcador) {
   z-index: 9999;
 }
 
-/* Drawer principal */
-.drawer-header {
-  background: linear-gradient(135deg, #1565C0 0%, #1976D2 60%, #42A5F5 100%);
-  position: sticky;
-  top: 0;
-  z-index: 1000;
-  box-shadow: 0 3px 12px rgba(21, 101, 192, 0.35);
-}
-
-.drawer-logo-avatar {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-
-.drawer-subtitle {
-  color: rgba(255, 255, 255, 0.72);
-  letter-spacing: 0.02em;
-}
-
 .lh-tight {
   line-height: 1.2;
-}
-
-.drawer-search {
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.drawer-search .q-field__control {
-  border-radius: 8px !important;
-}
-
-.drawer-section-label {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: #78909c;
-}
-
-.vuln-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
-
-.vuln-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 8px 4px;
-  border: 2px solid #e8edf2;
-  border-radius: 10px;
-  background: white;
-  cursor: pointer;
-  transition: all 0.18s ease;
-  outline: none;
-}
-
-.vuln-btn:hover {
-  border-color: #90caf9;
-  background: #f0f7ff;
-}
-
-.vuln-btn--active {
-  border-color: #1976d2;
-  background: #e3f2fd;
-  box-shadow: 0 2px 8px rgba(25, 118, 210, 0.18);
-}
-
-.vuln-icon {
-  width: 26px;
-  height: 26px;
-  object-fit: contain;
-}
-
-.vuln-label {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: #607d8b;
-  letter-spacing: 0.02em;
-}
-
-.vuln-btn--active .vuln-label {
-  color: #1565c0;
-}
-
-.drawer-content {
-  height: calc(100vh - 140px);
 }
 
 /* Drawer de formulario agregar/editar marcador */
@@ -3826,8 +3886,8 @@ function verInfoMarcador(marcador: Marcador) {
 }
 
 .form-drawer-footer {
-  border-top: 1px solid rgba(0, 0, 0, 0.1);
-  background: #f8f9fa;
+  border-top: 1px solid var(--app-border);
+  background: var(--app-head);
 }
 
 .form-section-label {
@@ -3854,7 +3914,7 @@ function verInfoMarcador(marcador: Marcador) {
   grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
   gap: 4px;
   padding: 4px;
-  background: #f5f5f5;
+  background: var(--app-head);
   border-radius: 6px;
 }
 
@@ -3863,7 +3923,7 @@ function verInfoMarcador(marcador: Marcador) {
   flex-direction: column;
   align-items: center;
   padding: 12px;
-  background: white;
+  background: var(--app-surface);
   border-radius: 8px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   transition: all 0.3s ease;
@@ -3889,23 +3949,6 @@ function verInfoMarcador(marcador: Marcador) {
   border-radius: 8px;
 }
 
-.marcador-item {
-  background: white;
-  border-radius: 10px;
-  margin-bottom: 6px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  border-left: 3px solid transparent;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07);
-}
-
-.marcador-item:hover {
-  border-left-color: #1976d2;
-  box-shadow: 0 3px 10px rgba(25, 118, 210, 0.14);
-  transform: translateX(3px);
-  background: #f5f9ff;
-}
-
 .marcador-numero {
   background: #1976d2;
   color: white;
@@ -3921,55 +3964,12 @@ function verInfoMarcador(marcador: Marcador) {
   flex-shrink: 0;
 }
 
-.marcador-avatar {
-  border-radius: 8px;
-  background: #f0f4ff;
-  flex-shrink: 0;
-}
-
-.marcador-nombre {
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: #1a1a2e;
-  line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.marcador-direccion {
-  font-size: 0.78rem;
-  color: #78909c;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  margin-top: 2px;
-}
-
 .min-width-0 {
   min-width: 0;
 }
 
 .flex-shrink-0 {
   flex-shrink: 0;
-}
-
-/* Scrollbar personalizada del drawer */
-.drawer-content ::-webkit-scrollbar {
-  width: 4px;
-}
-
-.drawer-content ::-webkit-scrollbar-track {
-  background: #f5f5f5;
-}
-
-.drawer-content ::-webkit-scrollbar-thumb {
-  background: #90caf9;
-  border-radius: 4px;
-}
-
-.drawer-content ::-webkit-scrollbar-thumb:hover {
-  background: #1976d2;
 }
 
 @keyframes slideIn {
@@ -3987,7 +3987,6 @@ function verInfoMarcador(marcador: Marcador) {
 /* Responsive adjustments */
 @media (max-width: 600px) {
 
-  .info-panel,
   .referencias-panel,
   .datos-actuales-panel {
     width: 90vw;
@@ -4001,24 +4000,21 @@ function verInfoMarcador(marcador: Marcador) {
     max-height: 35vh;
   }
 
-  .info-panel {
-    top: calc(1rem + 36vh + 1rem);
-  }
 }
 
 .tooltip-marcador {
   position: absolute;
-  background: linear-gradient(135deg, #667eea 0%, rgb(0, 0, 0) 100%);
+  background: rgba(26, 34, 48, 0.94);
   color: white;
-  padding: 8px 12px;
+  padding: 7px 12px;
   border-radius: 8px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   pointer-events: none;
   z-index: 1000;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(10px);
   animation: tooltipFadeIn 0.2s ease-out;
 }
@@ -4046,20 +4042,42 @@ function verInfoMarcador(marcador: Marcador) {
 }
 
 /* Paneles */
-.info-panel,
 .referencias-panel,
 .datos-actuales-panel {
   position: absolute;
   padding: 1rem;
-  border-radius: 0.5rem;
-  box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
+  border-radius: 12px;
+  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.22);
+  border: 1px solid var(--app-border);
   z-index: 10;
 }
 
 .info-panel {
-  top: 1rem;
-  left: 1rem;
-  width: 350px;
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 10;
+  border: 1px solid var(--app-border);
+  box-shadow: var(--app-shadow-lg);
+}
+
+.info-panel-periodo {
+  padding: 12px 16px;
+  background: var(--app-head);
+}
+
+@media (max-width: 600px) {
+  .info-panel {
+    position: fixed;
+    z-index: 600;
+    top: auto;
+    bottom: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 10px;
+    right: 10px;
+    --ficha-ancho: auto;
+    animation: none;
+  }
 }
 
 .referencias-panel {
@@ -4094,21 +4112,31 @@ function verInfoMarcador(marcador: Marcador) {
 
 .year-filter-control {
   position: fixed;
-  top: 62px;
+  top: 68px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 500;
 }
 
-.year-filter-card {
-  border-radius: 20px !important;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2) !important;
-  background: rgba(255, 255, 255, 0.96) !important;
-  backdrop-filter: blur(4px);
+/* Modo oscuro: reemplaza fondos claros fijos */
+body.body--dark .referencia-item {
+  background: var(--app-head);
+  border-color: var(--app-border);
 }
 
-.year-btn {
-  border-radius: 14px !important;
-  min-width: 52px;
+body.body--dark .referencias-grid {
+  background: transparent;
+}
+
+body.body--dark .form-drawer-footer {
+  background: var(--app-head);
+  border-top-color: var(--app-border);
+}
+
+body.body--dark .info-card,
+body.body--dark .integrante-card,
+body.body--dark .programa-card {
+  background: var(--app-head);
+  border-color: var(--app-border);
 }
 </style>

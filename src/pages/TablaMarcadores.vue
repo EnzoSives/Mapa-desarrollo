@@ -1,235 +1,134 @@
 <template>
-  <q-page class="q-pa-md">
+  <q-page class="marcadores-page" :style-fn="estiloPagina">
     <!-- Título, filtros y buscador -->
-    <div class="q-mb-md">
-      <div class="row items-end q-col-gutter-md">
-        <div class="col-12 col-md-3">
-          <h4 class="text-h5 q-mb-sm">Informes creados</h4>
+    <div class="page-header row items-center justify-between">
+      <div>
+        <h4 class="text-h5 text-weight-bold q-ma-none">Informes creados</h4>
+        <div class="text-body2 text-grey-6" aria-live="polite">
+          <template v-if="hayFiltrosActivos">
+            {{ marcadoresFiltrados.length }} de {{ marcadoresLimpios.length }} marcadores
+          </template>
+          <template v-else>{{ marcadoresLimpios.length }} marcadores registrados</template>
         </div>
-        <div class="col-12 col-md-3">
-          <q-select v-model="filtroPrograma" :options="opcionesProgramasActivos" outlined dense clearable
-            label="Filtrar por programa activo" placeholder="Programa activo" emit-value map-options class="full-width">
-            <template v-slot:prepend>
-              <q-icon name="filter_list" />
-            </template>
-          </q-select>
-        </div>
-        <div class="col-12 col-md-3">
-          <q-input v-model="filtro" outlined dense debounce="300" clearable placeholder="Buscar Titular..."
+      </div>
+      <div class="page-actions row items-center">
+        <q-btn outline color="primary" icon="print" :label="$q.screen.gt.xs ? 'Imprimir' : undefined"
+          aria-label="Imprimir resultados filtrados" no-caps @click="generarPDFFiltro"
+          :disable="marcadoresFiltrados.length === 0">
+          <q-tooltip>Imprimir resultados filtrados</q-tooltip>
+        </q-btn>
+        <q-btn unelevated color="primary" icon="refresh" :label="$q.screen.gt.xs ? 'Actualizar' : undefined"
+          aria-label="Actualizar datos" no-caps @click="refrescarDatos"
+          :loading="refreshing">
+          <q-tooltip>Refrescar datos</q-tooltip>
+        </q-btn>
+      </div>
+    </div>
+
+    <q-card flat bordered class="filters-card">
+      <div class="row q-col-gutter-sm">
+        <div class="col-12 col-sm-4">
+          <q-input v-model="filtro" outlined dense debounce="300" clearable placeholder="Buscar titular..."
             class="full-width">
             <template v-slot:prepend>
               <q-icon name="search" />
             </template>
           </q-input>
         </div>
-        <div class="col-12 col-md-3">
-          <div class="row items-center q-gutter-sm">
-            <q-input v-model="filtroIntegrante" outlined dense debounce="300" clearable
-              placeholder="Buscar integrante por nombre o DNI..." class="col">
-              <template v-slot:prepend>
-                <q-icon name="person_search" />
-              </template>
-            </q-input>
-
-            <q-btn color="primary" icon="print" @click="generarPDFFiltro" :disable="marcadoresFiltrados.length === 0"
-              dense round>
-              <q-tooltip>Imprimir resultados filtrados</q-tooltip>
-            </q-btn>
-            <q-btn color="secondary" icon="refresh" @click="refrescarDatos" :loading="refreshing" dense round>
-              <q-tooltip>Refrescar datos</q-tooltip>
-            </q-btn>
-          </div>
+        <div class="col-6 col-sm-4">
+          <q-select v-model="filtroPrograma" :options="opcionesProgramasActivos" outlined dense clearable
+            label="Programa activo" emit-value map-options class="full-width">
+          </q-select>
+        </div>
+        <div class="col-6 col-sm-4">
+          <q-input v-model="filtroIntegrante" outlined dense debounce="300" clearable
+            label="Integrante" placeholder="Nombre o DNI" class="full-width">
+          </q-input>
         </div>
       </div>
-    </div>
-
-    <!-- Información de filtros activos -->
-    <div v-if="hayFiltrosActivos" class="q-mb-md">
-      <q-card flat bordered class="q-pa-sm">
-        <div class="row items-center q-gutter-sm">
-          <q-icon name="info" color="primary" />
-          <span class="text-body2">
-            Mostrando {{ marcadoresFiltrados.length }} de
-            {{ marcadoresLimpios.length }} marcadores
-          </span>
-          <q-chip v-if="filtroPrograma" removable @remove="filtroPrograma = ''" color="blue" text-color="white">
-            Programa: {{ filtroPrograma }}
-          </q-chip>
-          <q-chip v-if="filtroIntegrante" removable @remove="filtroIntegrante = ''" color="green" text-color="white">
-            Integrante: {{ filtroIntegrante }}
-          </q-chip>
-          <q-chip v-if="filtro" removable @remove="filtro = ''" color="orange" text-color="white">
-            Marcador: {{ filtro }}
-          </q-chip>
-        </div>
-      </q-card>
-    </div>
+    </q-card>
 
     <!-- Tabla expandida con información de integrantes -->
-    <q-table :rows="marcadoresFiltrados" :columns="columnsQuasar" :loading="loading" row-key="dni"
-      class="full-width custom-table cursor-pointer" bordered :rows-per-page-options="[10, 25, 50, 100]"
-      :pagination="{ rowsPerPage: 10 }" @row-click="abrirModalInfo" virtual-scroll color="primary">
-      <!-- Columna de icono -->
-      <template #body-cell-icono="props">
-        <q-td :props="props">
-          <img v-if="props.value" :src="props.value" width="24" height="24" alt="icono" style="object-fit: contain" />
-        </q-td>
-      </template>
+    <div ref="espacioTabla" class="table-space">
+      <q-table :rows="marcadoresFiltrados" :columns="columnsQuasar" :visible-columns="columnasVisibles"
+        dense :loading="loading" row-key="dni"
+        class="full-width custom-table cursor-pointer" flat bordered :rows-per-page-options="[]"
+        no-data-label="No hay marcadores que coincidan con los filtros"
+        v-model:pagination="paginacion" @row-click="abrirModalInfo" color="primary">
+        <!-- Columna de icono -->
+        <template #body-cell-icono="props">
+          <q-td :props="props">
+            <img v-if="props.value" :src="props.value" width="24" height="24" alt="icono" style="object-fit: contain" />
+          </q-td>
+        </template>
 
-      <!-- Nueva columna de integrantes -->
-      <template #body-cell-integrantes="props">
-        <q-td :props="props">
-          <div v-if="props.value && props.value.length > 0" class="q-gutter-xs">
-            <q-chip v-for="integrante in props.value.slice(0, 2)" :key="integrante.dni" color="blue-1"
-              text-color="blue-9" size="sm"
-              :title="`${integrante.nombre} ${integrante.apellido} - DNI: ${integrante.dni}`">
-              {{ integrante.nombre }} {{ integrante.apellido }}
-            </q-chip>
-            <q-chip v-if="props.value.length > 2" color="grey-3" text-color="grey-7" size="sm"
-              :title="`Y ${props.value.length - 2} integrantes más`">
-              +{{ props.value.length - 2 }}
-            </q-chip>
-          </div>
-          <span v-else class="text-grey-5">Sin integrantes</span>
-        </q-td>
-      </template>
+        <!-- Nueva columna de integrantes -->
+        <template #body-cell-integrantes="props">
+          <q-td :props="props">
+            <div v-if="props.value && props.value.length > 0" class="table-chips">
+              <q-chip v-for="integrante in props.value.slice(0, 2)" :key="integrante.dni" color="blue-1"
+                text-color="blue-9" size="sm"
+                :title="`${integrante.nombre} ${integrante.apellido} - DNI: ${integrante.dni}`">
+                {{ integrante.nombre }} {{ integrante.apellido }}
+              </q-chip>
+              <q-chip v-if="props.value.length > 2" color="grey-3" text-color="grey-7" size="sm"
+                :title="`Y ${props.value.length - 2} integrantes más`">
+                +{{ props.value.length - 2 }}
+              </q-chip>
+            </div>
+            <span v-else class="text-grey-5">Sin integrantes</span>
+          </q-td>
+        </template>
 
-      <!-- Columna de programas activos -->
-      <template #body-cell-programas="props">
-        <q-td :props="props">
-          <div v-if="getProgramasActivos(props.row).length > 0" class="q-gutter-xs">
-            <q-chip v-for="programa in getProgramasActivos(props.row).slice(0, 2)" :key="programa.tipo" color="green-1"
-              text-color="green-9" size="sm" :title="programa.ayuda">
-              {{ programa.tipo }}
-            </q-chip>
-            <q-chip v-if="getProgramasActivos(props.row).length > 2" color="grey-3" text-color="grey-7" size="sm">
-              +{{ getProgramasActivos(props.row).length - 2 }}
-            </q-chip>
-          </div>
-          <span v-else class="text-grey-5">Ninguno</span>
-        </q-td>
-      </template>
+        <!-- Columna de programas activos -->
+        <template #body-cell-programas="props">
+          <q-td :props="props">
+            <div v-if="getProgramasActivos(props.row).length > 0" class="table-chips">
+              <q-chip v-for="programa in getProgramasActivos(props.row).slice(0, 2)" :key="programa.tipo" color="green-1"
+                text-color="green-9" size="sm" :title="programa.ayuda">
+                {{ programa.tipo }}
+              </q-chip>
+              <q-chip v-if="getProgramasActivos(props.row).length > 2" color="grey-3" text-color="grey-7" size="sm">
+                +{{ getProgramasActivos(props.row).length - 2 }}
+              </q-chip>
+            </div>
+            <span v-else class="text-grey-5">Ninguno</span>
+          </q-td>
+        </template>
 
-      <!-- Columna de acciones -->
-      <template #body-cell-acciones="props">
-        <q-td :props="props">
-          <q-btn flat dense icon="info" @click.stop="abrirModalInfo(null, props.row)" color="primary" size="sm">
-            <q-tooltip>Ver información</q-tooltip>
-          </q-btn>
-        </q-td>
-      </template>
-    </q-table>
+        <!-- Columna de acciones -->
+        <template #body-cell-acciones="props">
+          <q-td :props="props">
+            <q-btn flat dense icon="info" @click.stop="abrirModalInfo(null, props.row)" color="primary" size="sm">
+              <q-tooltip>Ver información</q-tooltip>
+            </q-btn>
+          </q-td>
+        </template>
+      </q-table>
+    </div>
     <!-- Modal de información - COMPLETAMENTE REACTIVO -->
-    <q-dialog v-model="mostrarModal" persistent>
-      <q-card v-if="marcadorActualEnTiempoReal" class="info-panel q-mx-auto" style="
-          min-width: 500px;
-          max-width: 500px;
-          border-radius: 12px;
-          max-height: 85vh;
-          overflow-y: auto;
-          display: flex;
-          flex-direction: column;
-        ">
-        <!-- Contenido con scroll -->
-        <div style="
-            flex: 1;
-            overflow-y: auto;
-            scrollbar-width: none;
-            scrollbar-color: #888 #f0f0f0;
-          ">
-          <!-- Encabezado con botón cerrar -->
-          <q-card-section class="q-pa-md relative-position">
-            <q-btn icon="close" flat round dense class="absolute-top-right q-ma-sm" style="z-index: 2"
-              @click="cerrarModal" />
-
-            <div class="row items-center no-wrap">
-              <q-avatar v-if="marcadorActualEnTiempoReal.icono" size="44px" class="q-mr-md">
-                <img :src="marcadorActualEnTiempoReal.icono" alt="Ícono" />
-              </q-avatar>
-              <div class="col">
-                <div class="text-h6 text-weight-medium">
-                  {{ marcadorActualEnTiempoReal.nombre }}
-                  {{ marcadorActualEnTiempoReal.apellido }}
-                </div>
-                <div class="text-caption text-grey">
-                  Creado:
-                  {{
-                    new Date(
-                      marcadorActualEnTiempoReal.fechaCreacion
-                    ).toLocaleDateString()
-                  }}
-                </div>
-              </div>
+    <q-dialog v-model="mostrarModal" :position="$q.screen.xs ? 'bottom' : 'standard'"
+      aria-labelledby="nombre-ficha-marcador" persistent>
+      <FichaMarcador v-if="marcadorActualEnTiempoReal" class="ficha-tabla"
+        :marcador="marcadorActualEnTiempoReal"
+        :puede-editar="permisos.puedeEditar && anioFicha === anioActual && !cargandoFichaAnual"
+        :puede-eliminar="permisos.puedeEliminar && anioFicha === anioActual && !cargandoFichaAnual"
+        @cerrar="cerrarModal" @imprimir="generarPDF" @editar="editarMarcador" @eliminar="eliminarMarcador">
+        <template #periodo>
+          <q-card-section class="q-px-md q-py-sm">
+            <div class="row items-center q-gutter-sm">
+              <q-select class="col" dense outlined emit-value map-options label="Año del informe"
+                :model-value="anioFicha" :options="opcionesAnioFicha" :loading="cargandoFichaAnual"
+                :disable="cargandoFichaAnual" @update:model-value="cambiarAnioFicha" />
+              <q-btn flat no-caps icon="place" color="primary" label="Ver en mapa"
+                :disable="cargandoFichaAnual" @click="verMarcadorEnMapa" />
             </div>
+            <q-badge v-if="anioFicha !== anioActual" color="orange" class="q-mt-sm">
+              <q-icon name="lock" size="xs" class="q-mr-xs" /> Informe de {{ anioFicha }} (solo lectura)
+            </q-badge>
           </q-card-section>
-
           <q-separator />
-
-          <!-- 1. INFORMACIÓN BÁSICA -->
-          <q-card-section class="q-pa-md">
-            <div class="text-subtitle1 text-weight-medium q-mb-md flex items-center">
-              <q-icon name="person" class="q-mr-xs" />
-              Información Básica
-            </div>
-
-            <!-- Nombre y Apellido en la misma fila -->
-            <div class="row q-col-gutter-md q-mb-md">
-              <div class="col-6">
-                <div class="text-caption text-grey">Nombre</div>
-                <div class="text-body2">
-                  {{ marcadorActualEnTiempoReal.nombre || 'N/A' }}
-                </div>
-              </div>
-              <div class="col-6">
-                <div class="text-caption text-grey">Apellido</div>
-                <div class="text-body2">
-                  {{ marcadorActualEnTiempoReal.apellido || 'N/A' }}
-                </div>
-              </div>
-            </div>
-
-            <!-- DNI campo completo -->
-            <div class="q-mb-md">
-              <div class="text-caption text-grey">DNI</div>
-              <div class="text-body2">
-                {{ marcadorActualEnTiempoReal.dni || 'N/A' }}
-              </div>
-            </div>
-
-            <!-- Domicilio campo completo -->
-            <div class="q-mb-md">
-              <div class="text-caption text-grey">Domicilio</div>
-              <div class="text-body2">
-                {{ marcadorActualEnTiempoReal.direccion || 'N/A' }}
-              </div>
-            </div>
-
-            <!-- Teléfono campo completo -->
-            <div class="q-mb-md">
-              <div class="text-caption text-grey">Teléfono</div>
-              <div class="text-body2">
-                {{ marcadorActualEnTiempoReal.telefono || 'N/A' }}
-              </div>
-            </div>
-
-            <!-- Barrio y Tiempo de residencia en la misma fila -->
-            <div class="row q-col-gutter-md q-mb-md">
-              <div class="col-6">
-                <div class="text-caption text-grey">Barrio</div>
-                <div class="text-body2">
-                  {{ marcadorActualEnTiempoReal.barrio || 'N/A' }}
-                </div>
-              </div>
-              <div class="col-6">
-                <div class="text-caption text-grey">Tiempo de Residencia</div>
-                <div class="text-body2">
-                  {{ marcadorActualEnTiempoReal.tiempo_residencia || 'N/A' }}
-                </div>
-              </div>
-            </div>
-          </q-card-section>
-
-          <q-separator />
+        </template>
 
           <!-- 2. NIVEL DE ESTUDIOS -->
           <q-card-section v-if="marcadorActualEnTiempoReal.estudios?.length" class="q-pa-md">
@@ -478,7 +377,7 @@ servicio, index
 
             <div class="q-mt-sm">
               <q-btn label="Historial de Programas" color="primary" flat @click="mostrarModalHistorial = true"
-                :badge="programasInactivos.length || undefined" />
+                :badge="programasInactivosDirectos.length || undefined" />
             </div>
           </q-card-section>
 
@@ -496,34 +395,13 @@ servicio, index
             </q-card-section>
           </div>
 
-          <!-- Coordenadas (opcional, para debugging) -->
-          <!-- <div v-if="marcadorActualEnTiempoReal.latitud && marcadorActualEnTiempoReal.longitud" class="q-mb-md">
-        <div class="text-subtitle2 q-mb-sm flex items-center">
-          <q-icon name="place" class="q-mr-xs" />
-          Coordenadas
-        </div>
-        <div class="text-caption text-grey">
-          Lat: {{ marcadorActualEnTiempoReal.latitud.toFixed(6) }} •
-          Lng: {{ marcadorActualEnTiempoReal.longitud.toFixed(6) }}
-        </div>
-      </div> -->
-        </div>
-
-        <!-- Acciones fijas en la parte inferior (opcional) -->
-        <div style="flex-shrink: 0">
-          <q-separator />
-          <q-card-actions class="q-pa-sm justify-end">
-            <q-btn flat round icon="print" @click="generarPDF" size="md">
-              <q-tooltip>Imprimir</q-tooltip>
-            </q-btn>
-            <!--
-            <q-btn flat v-if="permisos.puedeEditar" label="Editar" @click="editarMarcador" color="orange-8" size="md" />
-
-            <q-btn flat v-if="permisos.puedeEliminar" label="Eliminar" @click="eliminarMarcador" color="red"
-              size="md" /> -->
-          </q-card-actions>
-        </div>
-      </q-card>
+        <template #acciones-adicionales>
+          <HistorialMarcador :key="marcadorActualEnTiempoReal.id" :idMarcador="marcadorActualEnTiempoReal.id"
+            :marcador="marcadorActualEnTiempoReal" />
+          <HistorialAnual :key="'anual-' + marcadorActualEnTiempoReal.id" :idMarcador="marcadorActualEnTiempoReal.id"
+            :marcador="marcadorActualEnTiempoReal" />
+        </template>
+      </FichaMarcador>
     </q-dialog>
 
     <!-- Modal historial - DIRECTAMENTE DEL STORE -->
@@ -585,6 +463,12 @@ servicio, index
 
 <script setup lang="ts">
 import { useGisStore } from 'src/stores/gisStore';
+import FichaMarcador from 'src/components/FichaMarcador.vue';
+import HistorialMarcador from 'src/components/HistorialMarcador.vue';
+import HistorialAnual from 'src/components/HistorialAnual.vue';
+import type { Marcador as MarcadorGIS } from 'src/stores/gisStore';
+import { useRouter } from 'vue-router';
+import { useQuasar } from 'quasar';
 import {
   onMounted,
   computed,
@@ -596,22 +480,59 @@ import {
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
+type PaginacionMarcadores = {
+  page: number;
+  rowsPerPage: number;
+  sortBy: string | null;
+  descending: boolean;
+};
+
+type VistaMarcadores = {
+  filtro: string;
+  filtroPrograma: string;
+  filtroIntegrante: string;
+  paginacion: PaginacionMarcadores;
+};
+
+const router = useRouter();
+const historial = router.options.history;
+const vistaGuardada = historial.state.vistaMarcadores as VistaMarcadores | undefined;
 const gisStore = useGisStore();
-const loading = ref(false);
+const estiloPagina = (offset: number) => ({
+  '--marcadores-offset': offset + 'px',
+});
+const espacioTabla = ref<HTMLElement | null>(null);
+const paginacion = ref<PaginacionMarcadores>({
+  ...(vistaGuardada?.paginacion ?? {
+    page: 1,
+    rowsPerPage: 1,
+    sortBy: null,
+    descending: false,
+  }),
+});
+let observadorTabla: ResizeObserver | undefined;
+const loading = ref(gisStore.anioMarcadores !== null);
 const refreshing = ref(false);
-const filtro = ref('');
-const filtroPrograma = ref('');
+const filtro = ref(vistaGuardada?.filtro ?? '');
+const filtroPrograma = ref(vistaGuardada?.filtroPrograma ?? '');
+const $q = useQuasar();
 const mostrarModal = ref(false);
 const mostrarModalHistorial = ref(false);
-const filtroIntegrante = ref(''); // Nuevo filtro para integrantes
+const filtroIntegrante = ref(vistaGuardada?.filtroIntegrante ?? '');
 // SOLO guardamos el DNI del marcador seleccionado
 const dniMarcadorSeleccionado = ref<string>('');
+const anioActual = new Date().getFullYear();
+const anioFicha = ref(anioActual);
+const aniosArchivados = ref<number[]>([]);
+const fichaAnual = ref<MarcadorGIS | null>(null);
+const cargandoFichaAnual = ref(false);
+let cargaAnual: AbortController | undefined;
 
 // Timestamp para forzar actualizaciones
 const lastUpdateTimestamp = ref(Date.now());
 
 // Intervalo para refrescar automáticamente
-let refreshInterval: NodeJS.Timeout | null = null;
+let cargaMarcadores: AbortController | undefined;
 
 interface Integrante {
   nombre: string;
@@ -648,15 +569,6 @@ interface Marcador {
 }
 
 const rol = ref(localStorage.getItem('rol') || 'visor');
-
-const programasInactivos = computed(
-  () =>
-    gisStore.marcadorSeleccionadoProgramasCompletos?.filter(
-      (p) => p.estado !== 'activo'
-    ) || []
-);
-
-
 
 // ✅ NUEVO: Referencia para el filtro por mes
 const filtroMes = ref<string | null>(null);
@@ -705,7 +617,7 @@ function getProgramasActivos(marcador: Marcador): Programa[] {
 }
 
 // COMPUTED QUE SIEMPRE BUSCA EN EL STORE EN TIEMPO REAL
-const marcadorActualEnTiempoReal = computed(() => {
+const marcadorVivo = computed(() => {
   if (!dniMarcadorSeleccionado.value) return null;
 
   // Agregamos esto para forzar la reactividad:
@@ -735,6 +647,63 @@ const marcadorActualEnTiempoReal = computed(() => {
   };
 });
 
+const marcadorActualEnTiempoReal = computed(() => fichaAnual.value ?? marcadorVivo.value);
+const opcionesAnioFicha = computed(() =>
+  [...new Set<number>([anioActual, ...aniosArchivados.value])]
+    .sort((a, b) => b - a)
+    .map((anio) => ({ label: anio === anioActual ? `${anio} (actual)` : String(anio), value: anio }))
+);
+
+watch(() => marcadorVivo.value?.id, async (id, _anterior, onCleanup) => {
+  cargaAnual?.abort();
+  fichaAnual.value = null;
+  anioFicha.value = anioActual;
+  aniosArchivados.value = [];
+  filtroMes.value = null;
+  cargandoFichaAnual.value = false;
+  if (!id) return;
+
+  const carga = new AbortController();
+  onCleanup(() => carga.abort());
+  const anios = await gisStore.cargarAniosDisponibles(id, carga.signal);
+  if (!carga.signal.aborted) aniosArchivados.value = anios;
+});
+
+async function cambiarAnioFicha(anio: number) {
+  const marcador = marcadorVivo.value;
+  if (!marcador?.id || anio === anioFicha.value) return;
+  const { id, fechaCreacion } = marcador;
+  cargaAnual?.abort();
+  filtroMes.value = null;
+  if (anio === anioActual) {
+    fichaAnual.value = null;
+    anioFicha.value = anioActual;
+    cargandoFichaAnual.value = false;
+    return;
+  }
+
+  const carga = new AbortController();
+  cargaAnual = carga;
+  cargandoFichaAnual.value = true;
+  try {
+    const datos = await gisStore.cargarDatosAnuales(id, anio, carga.signal);
+    if (!carga.signal.aborted) {
+      fichaAnual.value = {
+        ...datos.marcador,
+        id,
+        fechaCreacion: datos.marcador.fechaCreacion ?? fechaCreacion,
+        esDatoVivo: datos.esDatoVivo,
+        anio_dato: datos.anio,
+      };
+      anioFicha.value = anio;
+    }
+  } catch (error) {
+    if (!carga.signal.aborted) console.error('Error al consultar el año del informe:', error);
+  } finally {
+    if (cargaAnual === carga) cargandoFichaAnual.value = false;
+  }
+}
+
 // COMPUTED PARA PROGRAMAS QUE SE ACTUALIZAN EN TIEMPO REAL
 const programasActivosDirectos = computed(() => {
   if (!marcadorActualEnTiempoReal.value?.programas) return [];
@@ -760,7 +729,10 @@ const permisos = computed(() => {
       rol.value === 'superadmin' ||
       rol.value === 'admin' ||
       rol.value === 'user',
-    puedeEditar: rol.value === 'superadmin' || rol.value === 'admin',
+    puedeEditar:
+      rol.value === 'superadmin' ||
+      rol.value === 'admin' ||
+      rol.value === 'user',
     puedeEliminar: rol.value === 'superadmin' || rol.value === 'admin',
     soloLectura: rol.value === 'visor',
   };
@@ -806,23 +778,13 @@ function abrirHistorialProgramas() {
 async function refrescarDatos() {
   try {
     refreshing.value = true;
-    await gisStore.cargarMarcadoresDesdeAPI();
-    lastUpdateTimestamp.value = Date.now();
-    console.log('Datos refrescados correctamente');
+    cargaMarcadores?.abort();
+    cargaMarcadores = new AbortController();
+    await gisStore.cargarMarcadores(null, cargaMarcadores.signal);
   } catch (error) {
     console.error('Error refrescando datos:', error);
   } finally {
     refreshing.value = false;
-  }
-}
-
-// Función para refrescar automáticamente en segundo plano
-async function refrescarAutomatico() {
-  try {
-    await gisStore.cargarMarcadoresDesdeAPI();
-    lastUpdateTimestamp.value = Date.now();
-  } catch (error) {
-    console.error('Error en refresco automático:', error);
   }
 }
 
@@ -994,7 +956,7 @@ const marcadoresFiltrados = computed(() => {
 });
 
 const marcadoresLimpios = computed(() => {
-  if (!gisStore.marcadores || gisStore.marcadores.length === 0) {
+  if (gisStore.anioMarcadores !== null) {
     return [];
   }
   return gisStore.marcadores.map((marcador) => {
@@ -1025,7 +987,6 @@ const columnsQuasar = [
     field: 'nombre',
     align: 'left' as const,
     sortable: true,
-    style: 'width: 150px',
   },
   {
     name: 'apellido',
@@ -1033,7 +994,6 @@ const columnsQuasar = [
     field: 'apellido',
     align: 'left' as const,
     sortable: true,
-    style: 'width: 150px',
   },
   {
     name: 'direccion',
@@ -1041,7 +1001,6 @@ const columnsQuasar = [
     field: 'direccion',
     align: 'left' as const,
     sortable: true,
-    style: 'width: 200px',
   },
   {
     name: 'telefono',
@@ -1049,7 +1008,6 @@ const columnsQuasar = [
     field: 'telefono',
     align: 'left' as const,
     sortable: true,
-    style: 'width: 130px',
   },
   {
     name: 'dni',
@@ -1057,7 +1015,6 @@ const columnsQuasar = [
     field: 'dni',
     align: 'left' as const,
     sortable: true,
-    style: 'width: 120px',
   },
   {
     name: 'integrantes',
@@ -1065,7 +1022,6 @@ const columnsQuasar = [
     field: 'integrantes',
     align: 'left' as const,
     sortable: false,
-    style: 'width: 200px',
   },
   {
     name: 'programas',
@@ -1073,14 +1029,13 @@ const columnsQuasar = [
     field: 'programas',
     align: 'left' as const,
     sortable: false,
-    style: 'width: 180px',
   },
   {
     name: 'icono',
     label: 'Ícono',
     field: 'icono',
     align: 'center' as const,
-    style: 'width: 60px',
+    headerStyle: 'width: 62px',
   },
   {
     name: 'acciones',
@@ -1088,9 +1043,76 @@ const columnsQuasar = [
     field: '',
     align: 'center' as const,
     sortable: false,
-    style: 'width: 80px',
+    headerStyle: 'width: 68px',
   },
 ];
+
+const columnasVisibles = computed(() =>
+  $q.screen.lt.md ? ['nombre', 'apellido', 'dni', 'acciones'] : undefined
+);
+
+function guardarVistaMarcadores() {
+  const vistaMarcadores: VistaMarcadores = {
+    filtro: filtro.value ?? '',
+    filtroPrograma: filtroPrograma.value ?? '',
+    filtroIntegrante: filtroIntegrante.value ?? '',
+    paginacion: { ...paginacion.value },
+  };
+  historial.replace(router.currentRoute.value.fullPath, { vistaMarcadores });
+}
+
+function verMarcadorEnMapa() {
+  const marcador = marcadorVivo.value;
+  if (!marcador?.id) return;
+  const activoEsteAnio = marcador.anios?.length
+    ? marcador.anios.includes(anioActual)
+    : new Date(marcador.fechaCreacion).getFullYear() === anioActual;
+  const query = {
+    ver: String(marcador.id),
+    ...(anioFicha.value !== anioActual
+      ? { anio: String(anioFicha.value) }
+      : !activoEsteAnio && { anio: 'todos' }),
+  };
+  guardarVistaMarcadores();
+  cerrarModal();
+  void router.push({ path: '/home', query });
+}
+
+// La edición usa el formulario del mapa
+function editarMarcador() {
+  const id = marcadorVivo.value?.id;
+  if (!id || anioFicha.value !== anioActual) return;
+
+  guardarVistaMarcadores();
+  cerrarModal();
+  void router.push({
+    path: '/home',
+    query: { editar: String(id) },
+    state: { edicionDesdeTabla: true },
+  });
+}
+
+function eliminarMarcador() {
+  const marcador = marcadorVivo.value;
+  if (!marcador?.id || anioFicha.value !== anioActual) return;
+  const { id, nombre, apellido } = marcador;
+
+  $q.dialog({
+    title: 'Confirmar eliminación',
+    message: `¿Eliminar el marcador de ${nombre} ${apellido}? No se puede deshacer.`,
+    cancel: { flat: true, label: 'Cancelar' },
+    ok: { color: 'negative', label: 'Eliminar' },
+    persistent: true,
+  }).onOk(async () => {
+    try {
+      await gisStore.eliminarMarcador(id);
+      cerrarModal();
+      $q.notify({ type: 'positive', message: 'Marcador eliminado correctamente' });
+    } catch {
+      $q.notify({ type: 'negative', message: 'No se pudo eliminar el marcador' });
+    }
+  });
+}
 
 // SIMPLIFICAMOS: solo guardamos el DNI
 function abrirModalInfo(evt: any, row: any) {
@@ -1106,6 +1128,7 @@ function abrirModalInfo(evt: any, row: any) {
 }
 
 function cerrarModal() {
+  cargaAnual?.abort();
   mostrarModal.value = false;
   dniMarcadorSeleccionado.value = '';
 }
@@ -2265,45 +2288,130 @@ function generarPDFFiltro() {
   // Limpiar el URL del blob después de un tiempo
   setTimeout(() => URL.revokeObjectURL(blobUrl), 30000);
 }
-onMounted(async () => {
-  try {
-    loading.value = true;
-    if (gisStore.marcadores.length === 0) {
-      await gisStore.cargarMarcadoresDesdeAPI();
-    }
+function ajustarFilasPorPagina() {
+  if (loading.value && vistaGuardada) return;
+  const espacio = espacioTabla.value;
+  const tabla = espacio?.querySelector('.custom-table');
+  if (!espacio || !tabla) return;
 
-    // Configurar refresco automático cada 30 segundos
-    refrescarAutomatico();
-  } catch (error) {
-    console.error('Error cargando marcadores:', error);
-  } finally {
-    loading.value = false;
+  const estilo = getComputedStyle(tabla);
+  const altoFila = Number.parseFloat(
+    estilo.getPropertyValue('--marcador-row-height')
+  );
+  if (!(altoFila > 0)) return;
+  const encabezado =
+    tabla.querySelector('thead')?.getBoundingClientRect().height ?? 0;
+  const pie =
+    tabla.querySelector('.q-table__bottom')?.getBoundingClientRect().height ?? 0;
+  const bordes =
+    Number.parseFloat(estilo.borderTopWidth) +
+    Number.parseFloat(estilo.borderBottomWidth);
+  const altoDisponible = espacio.clientHeight - encabezado - pie - bordes;
+  const filas = Math.max(1, Math.floor(altoDisponible / altoFila));
+
+  const { page, rowsPerPage } = paginacion.value;
+  if (filas === rowsPerPage) return;
+
+  const primeraFila = (page - 1) * rowsPerPage;
+  paginacion.value = {
+    ...paginacion.value,
+    page: Math.floor(primeraFila / filas) + 1,
+    rowsPerPage: filas,
+  };
+}
+
+watch([filtro, filtroPrograma, filtroIntegrante], () => {
+  paginacion.value.page = 1;
+});
+watch([marcadoresFiltrados, loading], ajustarFilasPorPagina, { flush: 'post' });
+
+onMounted(async () => {
+  if (espacioTabla.value) {
+    observadorTabla = new ResizeObserver(ajustarFilasPorPagina);
+    observadorTabla.observe(espacioTabla.value);
   }
+  ajustarFilasPorPagina();
+  await refrescarDatos();
+  loading.value = false;
 });
 
 onBeforeUnmount(() => {
-  if (refreshInterval) {
-    clearInterval(refreshInterval);
-  }
+  observadorTabla?.disconnect();
+  cargaMarcadores?.abort();
+  cargaAnual?.abort();
 });
 </script>
 <style scoped>
-.custom-table {
-  max-height: calc(100vh - 200px);
-  overflow-y: hidden;
+.marcadores-page {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  height: calc(100vh - var(--marcadores-offset)) !important;
+  height: calc(100dvh - var(--marcadores-offset)) !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
 }
 
-.cursor-pointer tbody tr {
+.page-header,
+.page-actions {
+  gap: 6px;
+}
+
+.table-space {
+  min-width: 0;
+  min-height: 0;
+}
+
+.custom-table {
+  --marcador-row-height: 36px;
+  background: var(--app-surface);
+}
+
+.custom-table :deep(.q-table__middle) {
+  overflow: visible;
+}
+
+.custom-table :deep(.q-table) {
+  table-layout: fixed;
+}
+
+.custom-table :deep(.q-table th),
+.custom-table :deep(.q-table td) {
+  height: var(--marcador-row-height);
+  padding: 2px 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.custom-table :deep(.q-table__bottom) {
+  min-height: 38px;
+  padding: 4px 8px;
+}
+
+.table-chips {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.filters-card {
+  padding: 8px;
+  background: var(--app-surface);
+}
+
+.cursor-pointer :deep(tbody tr) {
   cursor: pointer;
 }
 
-.cursor-pointer tbody tr:hover {
-  background-color: rgba(141, 141, 141, 0.936);
-}
-
-.info-panel {
-  max-height: 80vh;
-  overflow-y: auto;
+@media (max-width: 599px) {
+  .ficha-tabla {
+    max-width: calc(100vw - 20px);
+    margin-bottom: 10px;
+    margin-bottom: max(10px, env(safe-area-inset-bottom));
+    border-radius: var(--app-radius) !important;
+  }
 }
 
 .q-badge {
@@ -2311,15 +2419,62 @@ onBeforeUnmount(() => {
   text-transform: uppercase;
 }
 
-/* Nuevos estilos para las columnas */
-.q-table th,
-.q-table td {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.custom-table :deep(.q-chip) {
+  min-width: 0;
+  margin: 0;
+  max-width: 100%;
 }
 
-.q-table .q-chip {
-  margin: 1px;
+.custom-table :deep(.q-chip__content) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+  .marcadores-page {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .page-header h4 {
+    font-size: 1.14rem;
+    line-height: 1.3;
+  }
+
+  .custom-table :deep(.q-table th),
+  .custom-table :deep(.q-table td) {
+    padding-right: 5px;
+    padding-left: 5px;
+  }
+}
+
+@media (max-height: 400px) {
+  .marcadores-page {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .filters-card {
+    padding: 4px 6px;
+  }
+
+  .custom-table {
+    --marcador-row-height: 32px;
+  }
+
+  .custom-table :deep(.q-table__bottom) {
+    min-height: 34px;
+    padding-block: 2px;
+  }
+}
+
+@media (max-height: 400px) and (min-width: 600px) {
+  .page-header > div:first-child {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
 }
 </style>
