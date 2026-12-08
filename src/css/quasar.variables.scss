@@ -1,25 +1,19 @@
 // Quasar SCSS (& Sass) Variables
 // --------------------------------------------------
-// To customize the look and feel of this app, you can override
-// the Sass/SCSS variables found in Quasar's source Sass/SCSS files.
+// Paleta institucional: azul profundo + teal de apoyo
 
-// Check documentation for full list of Quasar variables
+$primary   : #1565C0;
+$secondary : #00897B;
+$accent    : #7C4DFF;
 
-// Your own variables (that are declared here) and Quasar's own
-// ones will be available out of the box in your .vue/.scss/.sass files
+$dark      : #1A2230;
+$dark-page : #0F141C;
 
-// It's highly recommended to change the default colors
-// to match your app's branding.
-// Tip: Use the "Theme Builder" on Quasar's documentation website.
+$positive  : #1E9E5A;
+$negative  : #D32F2F;
+$info      : #0288D1;
+$warning   : #F2A900;
 
-$primary   : #1976D2;
-$secondary : #26A69A;
-$accent    : #9C27B0;
-
-$dark      : #1D1D1D;
-$dark-page : #121212;
-
-$positive  : #21BA45;
-$negative  : #C10015;
-$info      : #31CCEC;
-$warning   : #F2C037;
+// Bordes más redondeados en componentes de formulario
+$button-border-radius : 8px;
+$generic-border-radius: 10px;

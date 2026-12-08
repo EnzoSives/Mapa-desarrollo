@@ -20,11 +20,11 @@ const visible = ref(true)
 
 <style scoped>
 .info-banner {
-    background-color: rgba(255, 255, 255, 0.8);
-    /* semitransparente */
+    background-color: var(--app-surface);
+    opacity: 0.96;
     backdrop-filter: blur(4px);
     /* efecto de difuminado */
-    border: 1px solid rgba(0, 0, 0, 0.1);
+    border: 1px solid var(--app-border);
     /* borde sutil */
 }
 </style>

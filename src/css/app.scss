@@ -1,1 +1,184 @@
-// app global css in SCSS form
+// Estilos globales de la app
+// -----------------------------------------------------------------
+:root {
+  --app-radius: 12px;
+  --app-border: rgba(15, 23, 42, 0.1);
+  --app-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 16px rgba(15, 23, 42, 0.06);
+  --app-shadow-lg: 0 8px 32px rgba(15, 23, 42, 0.16);
+  --app-surface: #ffffff;
+  --app-page: #f3f6fb;
+  --app-hover: rgba(21, 101, 192, 0.06);
+  --app-head: #f6f8fc;
+  --app-text: #1f2937;
+  --app-muted: #66758a;
+}
+
+body.body--dark {
+  --app-border: rgba(255, 255, 255, 0.12);
+  --app-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.3);
+  --app-shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.6);
+  --app-surface: #1a2230;
+  --app-page: #0f141c;
+  --app-hover: rgba(144, 202, 249, 0.1);
+  --app-head: #212b3b;
+  --app-text: #e6ebf2;
+  --app-muted: #a9b4c4;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+body.body--light {
+  background: var(--app-page);
+}
+
+// Botones: sin mayúsculas forzadas, más legibles
+.q-btn {
+  text-transform: none;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+// Tarjetas
+.q-card {
+  border-radius: var(--app-radius);
+}
+
+.q-dialog .q-card {
+  box-shadow: var(--app-shadow-lg);
+}
+
+// Campos de formulario
+.q-field--outlined .q-field__control {
+  border-radius: 8px;
+}
+
+.q-field--outlined.q-field--highlighted .q-field__control:after {
+  border-width: 2px;
+}
+
+// Tablas
+.q-table__container {
+  border-radius: var(--app-radius);
+}
+
+.q-table--bordered {
+  border: 1px solid var(--app-border);
+}
+
+.q-table thead tr {
+  background: var(--app-head);
+}
+
+.q-table thead th {
+  font-weight: 600;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #5b6b82;
+}
+
+body.body--dark .q-table thead th {
+  color: #9fb0c8;
+}
+
+.q-table tbody td {
+  font-size: 0.9rem;
+}
+
+.q-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.q-table tbody tr:hover {
+  background: var(--app-hover);
+}
+
+.q-table__bottom {
+  border-top: 1px solid var(--app-border);
+}
+
+// Chips y badges más suaves
+.q-chip {
+  font-weight: 500;
+}
+
+// Scrollbars discretos
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 134, 155, 0.5) transparent;
+}
+
+// Tooltips
+.q-tooltip {
+  font-size: 0.78rem;
+  border-radius: 6px;
+}
+
+// Notificaciones
+.q-notification {
+  border-radius: 10px;
+  box-shadow: var(--app-shadow-lg);
+}
+
+// -----------------------------------------------------------------
+// Modo oscuro: clases utilitarias de Quasar con colores claros fijos
+// -----------------------------------------------------------------
+body.body--dark {
+  .bg-white,
+  .bg-grey-1,
+  .bg-grey-2 {
+    background: var(--app-head) !important;
+  }
+
+  .text-grey-9,
+  .text-grey-8,
+  .text-dark {
+    color: var(--app-text) !important;
+  }
+
+  .text-grey-7 {
+    color: var(--app-muted) !important;
+  }
+
+  .bg-red-1 {
+    background: rgba(211, 47, 47, 0.18) !important;
+  }
+
+  // Gráficos (ApexCharts)
+  .apexcharts-text,
+  .apexcharts-xaxis-label,
+  .apexcharts-yaxis-label {
+    fill: var(--app-muted) !important;
+  }
+
+  .apexcharts-legend-text {
+    color: var(--app-text) !important;
+  }
+
+  .apexcharts-gridline,
+  .apexcharts-xaxis-tick,
+  .apexcharts-xaxis line,
+  .apexcharts-grid-borders line {
+    stroke: var(--app-border) !important;
+  }
+
+  .apexcharts-datalabels-group .apexcharts-text,
+  .apexcharts-pie-label {
+    fill: #fff !important;
+  }
+
+  .apexcharts-tooltip.apexcharts-theme-light,
+  .apexcharts-xaxistooltip {
+    background: #2a3547 !important;
+    border-color: var(--app-border) !important;
+    color: var(--app-text) !important;
+    box-shadow: var(--app-shadow-lg) !important;
+
+    .apexcharts-tooltip-title {
+      background: #212b3b !important;
+      border-bottom-color: var(--app-border) !important;
+    }
+  }
+}

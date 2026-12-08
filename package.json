@@ -2,7 +2,7 @@
   "name": "mapa-desarrollo",
   "version": "0.0.1",
   "description": "A Quasar Project",
-  "productName": "Mapa Desarrollo",
+  "productName": "Desarrollo Social",
   "author": "Enzo Sives <enzo.sives@telpin.com.ar>",
   "private": true,
   "scripts": {
@@ -15,7 +15,7 @@
   "dependencies": {
     "@nestjs/mapped-types": "*",
     "@quasar/extras": "^1.16.4",
-    "apexcharts": "^3.41.0",
+    "apexcharts": "^5.10.0",
     "axios": "^1.2.1",
     "jspdf": "^3.0.1",
     "jspdf-autotable": "^5.0.2",
@@ -25,7 +25,7 @@
     "vue": "^3.2.29",
     "vue-i18n": "^9.2.2",
     "vue-router": "^4.0.12",
-    "vue3-apexcharts": "^1.4.4"
+    "vue3-apexcharts": "^1.11.1"
   },
   "devDependencies": {
     "@intlify/vite-plugin-vue-i18n": "^3.3.1",
