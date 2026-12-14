@@ -51,7 +51,7 @@
     <!-- Tabla expandida con información de integrantes -->
     <div ref="espacioTabla" class="table-space">
       <q-table :rows="marcadoresFiltrados" :columns="columnsQuasar" :visible-columns="columnasVisibles"
-        dense :loading="loading" row-key="dni"
+        dense :loading="loading" row-key="id"
         class="full-width custom-table cursor-pointer" flat bordered :rows-per-page-options="[]"
         no-data-label="No hay marcadores que coincidan con los filtros"
         v-model:pagination="paginacion" @row-click="abrirModalInfo" color="primary">
@@ -417,7 +417,7 @@ servicio, index
 
         <q-separator />
 
-        <q-card-section :key="`historial-${dniMarcadorSeleccionado}-${lastUpdateTimestamp}`">
+        <q-card-section :key="`historial-${idMarcadorSeleccionado}-${lastUpdateTimestamp}`">
           <div v-if="programasInactivosDirectos.length">
             <div v-for="(programa, index) in programasInactivosDirectos"
               :key="`inactivo-${programa.tipo}-${programa.estado}-${index}-${lastUpdateTimestamp}`" class="q-mb-sm">
@@ -519,8 +519,8 @@ const $q = useQuasar();
 const mostrarModal = ref(false);
 const mostrarModalHistorial = ref(false);
 const filtroIntegrante = ref(vistaGuardada?.filtroIntegrante ?? '');
-// SOLO guardamos el DNI del marcador seleccionado
-const dniMarcadorSeleccionado = ref<string>('');
+// Solo guardamos el id: el DNI puede faltar o repetirse entre fichas
+const idMarcadorSeleccionado = ref<number | null>(null);
 const anioActual = new Date().getFullYear();
 const anioFicha = ref(anioActual);
 const aniosArchivados = ref<number[]>([]);
@@ -618,13 +618,13 @@ function getProgramasActivos(marcador: Marcador): Programa[] {
 
 // COMPUTED QUE SIEMPRE BUSCA EN EL STORE EN TIEMPO REAL
 const marcadorVivo = computed(() => {
-  if (!dniMarcadorSeleccionado.value) return null;
+  if (!idMarcadorSeleccionado.value) return null;
 
   // Agregamos esto para forzar la reactividad:
   lastUpdateTimestamp.value;
 
   const marcadorEncontrado = gisStore.marcadores.find(
-    (marcador) => marcador.dni === dniMarcadorSeleccionado.value
+    (marcador) => marcador.id === idMarcadorSeleccionado.value
   );
 
   if (!marcadorEncontrado) return null;
@@ -749,7 +749,7 @@ watch(
 
 // Watcher específico para cuando se abre el modal
 watch(mostrarModal, (newVal) => {
-  if (newVal && dniMarcadorSeleccionado.value) {
+  if (newVal && idMarcadorSeleccionado.value) {
     // Forzar actualización cuando se abre el modal
     nextTick(() => {
       lastUpdateTimestamp.value = Date.now();
@@ -1114,11 +1114,11 @@ function eliminarMarcador() {
   });
 }
 
-// SIMPLIFICAMOS: solo guardamos el DNI
+// Solo guardamos el id
 function abrirModalInfo(evt: any, row: any) {
   const marcador = row || evt?.row;
-  if (marcador && marcador.dni) {
-    dniMarcadorSeleccionado.value = marcador.dni;
+  if (marcador?.id) {
+    idMarcadorSeleccionado.value = marcador.id;
     mostrarModal.value = true;
     // Forzar actualización inmediata
     nextTick(() => {
@@ -1130,7 +1130,7 @@ function abrirModalInfo(evt: any, row: any) {
 function cerrarModal() {
   cargaAnual?.abort();
   mostrarModal.value = false;
-  dniMarcadorSeleccionado.value = '';
+  idMarcadorSeleccionado.value = null;
 }
 
 // Función mejorada para generar PDF con diseño de tarjetas/cuadros
