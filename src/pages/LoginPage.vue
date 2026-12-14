@@ -117,7 +117,10 @@ const goToHome = async () => {
     router.push('/home');
   } catch (error: unknown) {
     console.error('Error de login:', error);
-    errorMessage.value = 'Usuario o contraseña incorrectos. Verifica tus credenciales.';
+    errorMessage.value =
+      axios.isAxiosError(error) && error.response?.status === 429
+        ? 'Demasiados intentos fallidos. Esperá 15 minutos y volvé a probar.'
+        : 'Usuario o contraseña incorrectos. Verifica tus credenciales.';
   } finally {
     loading.value = false;
   }
