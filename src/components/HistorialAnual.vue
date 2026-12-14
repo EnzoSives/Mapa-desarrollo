@@ -410,8 +410,8 @@
             para este marcador?
           </p>
           <p class="text-caption text-grey">
-            Esto creará un snapshot de los datos actuales. Si ya existe un snapshot
-            para este año, se actualizará.
+            Se archivan los datos actuales y se borran los programas y las notas para
+            empezar el año nuevo. Un año ya archivado no se puede volver a cerrar.
           </p>
 
           <q-separator class="q-my-md" />
@@ -600,10 +600,10 @@ async function ejecutarCerrarAnio() {
     mostrarCerrarAnio.value = false;
     // Recargar años disponibles
     await cargarAnios();
-  } catch (e) {
+  } catch (e: any) {
     $q.notify({
       type: 'negative',
-      message: 'Error al cerrar el año',
+      message: e?.response?.data?.message || 'Error al cerrar el año',
       position: 'top',
     });
   } finally {
