@@ -347,11 +347,30 @@ export function tutorialDeRuta(path: string): TutorialInfo | undefined {
   return TUTORIALES.find((t) => t.ruta === path);
 }
 
+/**
+ * Para mostrar cada elemento, driver.js hace scroll y puede dejar corrido el contenedor raíz
+ * de la app (que no tiene barra para volver), recortando la ficha y el mapa.
+ * Solo se endereza ese contenedor: las pantallas con scroll propio (dashboard, ayuda) no se tocan.
+ */
+function enderezarRaiz(): void {
+  const raiz = document.getElementById('q-app');
+  if (raiz && (raiz.scrollTop || raiz.scrollLeft)) {
+    raiz.scrollTop = 0;
+    raiz.scrollLeft = 0;
+  }
+}
+
+// El scroll no burbuja, pero sí se captura en el documento
+function alHacerScroll(e: Event): void {
+  if (e.target === document.getElementById('q-app')) enderezarRaiz();
+}
+
 export function iniciarTutorial(id: TutorialId): void {
   activo?.destroy();
   // El recorrido del mapa necesita verlo despejado: se cierra la ficha que haya abierta
   if (id === 'mapa') useGisStore().cerrarInfo();
   const dark = document.body.classList.contains('body--dark');
+  document.addEventListener('scroll', alHacerScroll, true);
   activo = driver({
     steps: pasos(id),
     showProgress: true,
@@ -370,6 +389,8 @@ export function iniciarTutorial(id: TutorialId): void {
     overlayOpacity: dark ? 0.75 : 0.6,
     popoverClass: 'tutorial-popover',
     onDestroyed: () => {
+      document.removeEventListener('scroll', alHacerScroll, true);
+      enderezarRaiz();
       marcarVisto(id);
       activo = undefined;
     },
