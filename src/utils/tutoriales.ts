@@ -1,5 +1,6 @@
 import { driver, type DriveStep, type Driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
+import { useGisStore } from 'src/stores/gisStore';
 
 /**
  * Recorridos guiados de la app.
@@ -348,6 +349,8 @@ export function tutorialDeRuta(path: string): TutorialInfo | undefined {
 
 export function iniciarTutorial(id: TutorialId): void {
   activo?.destroy();
+  // El recorrido del mapa necesita verlo despejado: se cierra la ficha que haya abierta
+  if (id === 'mapa') useGisStore().cerrarInfo();
   const dark = document.body.classList.contains('body--dark');
   activo = driver({
     steps: pasos(id),
