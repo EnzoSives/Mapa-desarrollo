@@ -25,6 +25,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import('pages/DashboardPage.vue'),
         meta: { requiresAuth: true },
       },
+      {
+        path: '/ayuda',
+        component: () => import('pages/AyudaPage.vue'),
+        meta: { requiresAuth: true },
+      },
     ],
   },
   {

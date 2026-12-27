@@ -17,6 +17,7 @@
     "@quasar/extras": "^1.16.4",
     "apexcharts": "^5.10.0",
     "axios": "^1.2.1",
+    "driver.js": "^1.14.0",
     "jspdf": "^3.0.1",
     "jspdf-autotable": "^5.0.2",
     "ol": "^10.4.0",

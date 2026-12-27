@@ -182,3 +182,63 @@ body.body--dark {
     }
   }
 }
+
+/* Recorridos guiados (driver.js) */
+.driver-popover.tutorial-popover {
+  max-width: min(360px, calc(100vw - 24px));
+  border-radius: 12px;
+  padding: 16px 18px;
+  font-family: inherit;
+
+  .driver-popover-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+
+  .driver-popover-description {
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+
+  .driver-popover-footer button {
+    border-radius: 8px;
+    text-shadow: none;
+    font-family: inherit;
+  }
+
+  .driver-popover-next-btn,
+  .driver-popover-done-btn {
+    background: var(--q-primary);
+    border-color: var(--q-primary);
+    color: #fff;
+  }
+}
+
+.body--dark .driver-popover.tutorial-popover {
+  background: #1a2230;
+  color: #e6ebf2;
+
+  .driver-popover-title,
+  .driver-popover-progress-text {
+    color: #e6ebf2;
+  }
+
+  .driver-popover-prev-btn {
+    background: #2a3547;
+    border-color: #3a4659;
+    color: #e6ebf2;
+  }
+
+  .driver-popover-arrow-side-left.driver-popover-arrow {
+    border-left-color: #1a2230;
+  }
+  .driver-popover-arrow-side-right.driver-popover-arrow {
+    border-right-color: #1a2230;
+  }
+  .driver-popover-arrow-side-top.driver-popover-arrow {
+    border-top-color: #1a2230;
+  }
+  .driver-popover-arrow-side-bottom.driver-popover-arrow {
+    border-bottom-color: #1a2230;
+  }
+}

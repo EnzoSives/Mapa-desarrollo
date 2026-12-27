@@ -12,6 +12,7 @@
           round
           icon="menu"
           aria-label="Menú"
+          data-tour="menu"
           @click="toggleLeftDrawer"
         />
 
@@ -20,11 +21,41 @@
           <span class="text-weight-bold">Desarrollo Social</span>
         </q-toolbar-title>
 
+        <!-- Ayuda y tutoriales -->
+        <q-btn flat round dense icon="help_outline" aria-label="Ayuda" data-tour="ayuda">
+          <q-tooltip>Ayuda</q-tooltip>
+          <q-menu auto-close>
+            <q-list style="min-width: 240px">
+              <q-item v-if="tutorialPantalla" clickable @click="iniciarTutorial(tutorialPantalla.id)">
+                <q-item-section avatar><q-icon name="play_circle_outline" /></q-item-section>
+                <q-item-section>
+                  <q-item-label>Recorrido de esta pantalla</q-item-label>
+                  <q-item-label caption>{{ tutorialPantalla.titulo }}</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item clickable @click="iniciarTutorial('cuenta')">
+                <q-item-section avatar><q-icon name="account_circle" /></q-item-section>
+                <q-item-section>
+                  <q-item-label>Cómo usar tu cuenta</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-separator />
+              <q-item clickable @click="$router.push('/ayuda')">
+                <q-item-section avatar><q-icon name="menu_book" /></q-item-section>
+                <q-item-section>
+                  <q-item-label>Centro de ayuda</q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
+        </q-btn>
+
         <!-- Modo claro/oscuro -->
         <q-btn
           flat
           round
           dense
+          data-tour="tema"
           :icon="$q.dark.isActive ? 'light_mode' : 'dark_mode'"
           @click="$q.dark.toggle()"
         >
@@ -34,7 +65,7 @@
         </q-btn>
 
         <!-- Menú de usuario -->
-        <q-btn-dropdown flat no-caps dense class="q-ml-sm user-menu" content-class="user-menu-popup">
+        <q-btn-dropdown flat no-caps dense class="q-ml-sm user-menu" content-class="user-menu-popup" data-tour="usuario">
           <template #label>
             <q-avatar color="primary" text-color="white" size="30px" class="q-mr-sm">
               {{ userInitial }}
@@ -162,12 +193,13 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, ref, computed, onMounted, onBeforeUnmount } from 'vue';
-import { useRouter } from 'vue-router';
+import { defineComponent, ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
 import { useQuasar } from 'quasar';
 import axios from 'axios';
 import { clearSession, getSessionRemainingMs } from 'src/utils/session';
 import { API_URL } from 'src/utils/api';
+import { iniciarAutomatico, iniciarTutorial, tutorialDeRuta } from 'src/utils/tutoriales';
 
 export default defineComponent({
   name: 'MainLayout',
@@ -175,13 +207,34 @@ export default defineComponent({
   setup() {
     const leftDrawerOpen = ref(false);
     const router = useRouter();
+    const route = useRoute();
     const $q = useQuasar();
 
     const navItems = [
       { path: '/home', label: 'Inicio', caption: 'Mapa de marcadores', icon: 'map' },
       { path: '/tabla', label: 'Marcadores', caption: 'Informes y búsqueda', icon: 'table_rows' },
       { path: '/dashboard', label: 'Dashboard', caption: 'Métricas y gráficos', icon: 'insights' },
+      { path: '/ayuda', label: 'Ayuda', caption: 'Tutoriales y guías', icon: 'help_outline' },
     ];
+
+    // Recorrido de la pantalla actual: se ofrece desde el botón de ayuda y,
+    // la primera vez que la persona entra, se muestra solo.
+    const tutorialPantalla = computed(() => tutorialDeRuta(route.path));
+    let temporizadorTutorial: ReturnType<typeof setTimeout> | undefined;
+    watch(
+      () => route.path,
+      (path) => {
+        clearTimeout(temporizadorTutorial);
+        // Esperar a que la pantalla termine de dibujarse; no interrumpir si viene a ver o editar una ficha
+        temporizadorTutorial = setTimeout(() => {
+          if (route.path === path && !route.query.ver && !route.query.editar) {
+            iniciarAutomatico(path);
+          }
+        }, 1200);
+      },
+      { immediate: true }
+    );
+    onBeforeUnmount(() => clearTimeout(temporizadorTutorial));
 
     // Cambio de contraseña
     const passwordDialog = ref(false);
@@ -275,6 +328,8 @@ export default defineComponent({
 
     return {
       navItems,
+      tutorialPantalla,
+      iniciarTutorial,
       passwordDialog,
       currentPassword,
       newPassword,

@@ -23,6 +23,17 @@
         flat
         round
         dense
+        icon="help_outline"
+        color="white"
+        aria-label="Cómo usar esta ficha"
+        @click="iniciarTutorial('ficha')"
+      >
+        <q-tooltip>Cómo usar esta ficha</q-tooltip>
+      </q-btn>
+      <q-btn
+        flat
+        round
+        dense
         icon="close"
         color="white"
         aria-label="Cerrar ficha"
@@ -107,6 +118,7 @@
 import { computed } from 'vue';
 import type { Marcador } from 'src/stores/gisStore';
 import { nivelesVulnerabilidad } from 'src/utils/vulnerabilidad';
+import { iniciarTutorial } from 'src/utils/tutoriales';
 
 const props = defineProps<{
   marcador: Pick<
